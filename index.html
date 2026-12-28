@@ -93,6 +93,7 @@
   async function api(path, options={}) {
     const headers = { ...(options.headers || {}) };
     if (initData) headers["X-Telegram-Init-Data"] = initData;
+    const savedSession=localStorage.getItem("ali_stars_session");if(savedSession)headers["Authorization"]="Bearer "+savedSession;
     if (options.body) headers["Content-Type"] = "application/json";
     const response = await fetch(API + path, { ...options, headers });
     let data = {}; try { data = await response.json(); } catch {}
@@ -144,7 +145,7 @@
     } catch(e) { $("status").textContent=e.message; if(e.needJoin||e.status===403) showGate("عضویت در کانال الزامی است",e.message); }
   }
   async function checkMembership() {
-    if(!initData){showGate("فروشگاه تلگرام","برای بررسی عضویت و ثبت سفارش، فروشگاه را از داخل ربات تلگرام باز کن.");return;}
+    if(!initData&&!localStorage.getItem("ali_stars_session")){loadProducts();return;}
     $("checkBtn").disabled=true;$("checkBtn").textContent="در حال بررسی...";
     try {
       const session=await api("/api/session");
@@ -196,13 +197,34 @@
       host.querySelectorAll("[data-delete]").forEach(b=>b.onclick=async()=>{if(confirm("این محصول حذف شود؟")){await api("/api/admin/products?id="+b.dataset.delete,{method:"DELETE"});loadAdmin("products");}});
     }catch(e){$("adminContent").textContent=e.message;}
   }
-\n  $("accountBtn").onclick=openAccount;$("adminBtn").onclick=()=>loadAdmin("orders");\n  document.querySelectorAll("[data-close]").forEach(b=>b.onclick=()=>closePanel(b.dataset.close));\n  document.querySelectorAll("[data-admin-tab]").forEach(b=>b.onclick=()=>{document.querySelectorAll("[data-admin-tab]").forEach(x=>x.classList.remove("active"));b.classList.add("active");loadAdmin(b.dataset.adminTab);});\n  document.querySelectorAll(".tab").forEach(b=>b.addEventListener("click",()=>{document.querySelectorAll(".tab").forEach(x=>x.classList.remove("active"));b.classList.add("active");state.filter=b.dataset.filter;render();}));
+\n  $("accountBtn").onclick=openAccount;$("adminBtn").onclick=()=>loadAdmin("orders");
+  if(localStorage.getItem("ali_stars_session")){checkMembership();$("openBotBtn").textContent="حساب من";}\n  document.querySelectorAll("[data-close]").forEach(b=>b.onclick=()=>closePanel(b.dataset.close));\n  document.querySelectorAll("[data-admin-tab]").forEach(b=>b.onclick=()=>{document.querySelectorAll("[data-admin-tab]").forEach(x=>x.classList.remove("active"));b.classList.add("active");loadAdmin(b.dataset.adminTab);});\n  document.querySelectorAll(".toolbar .tab").forEach(b=>b.addEventListener("click",()=>{document.querySelectorAll(".toolbar .tab").forEach(x=>x.classList.remove("active"));b.classList.add("active");state.filter=b.dataset.filter;render();}));
   $("search").addEventListener("input",render);
   $("browseBtn").onclick=()=>$("catalog").scrollIntoView({behavior:"smooth"});
   $("ordersBtn") && ($("ordersBtn").onclick=loadOrders);
   $("channelBtn").onclick=$("joinBtn").onclick=()=>{if(webApp)webApp.openTelegramLink(CHANNEL);else window.open(CHANNEL,"_blank","noopener");};
-  $("openBotBtn").onclick=()=>{if(webApp)webApp.close();else showGate("ورود از تلگرام","برای ثبت سفارش، ربات ALI STARS را باز کن و از دکمهٔ فروشگاه استفاده کن.");};
+  async function startWebsiteLogin(){
+    if(initData){openAccount();return;}
+    try{
+      $("openBotBtn").disabled=true;$("openBotBtn").textContent="در حال اتصال...";
+      const result=await api("/api/login/start",{method:"POST",body:"{}"});
+      openModal("📱","تأیید هویت با تلگرام","۱. ربات را باز کن.\n۲. دکمه «تأیید شماره و ورود به سایت» را بزن.\n۳. اشتراک‌گذاری شماره خودت را تأیید کن.\n\nاین درخواست ۱۰ دقیقه اعتبار دارد.",[
+        {label:"باز کردن ربات تلگرام",primary:true,run:()=>window.open(result.bot_url,"_blank","noopener")},
+        {label:"بستن"}
+      ]);
+      let attempts=0;const timer=setInterval(async()=>{
+        attempts++;
+        try{const status=await api("/api/login/status?challenge="+encodeURIComponent(result.challenge));
+          if(status.status==="verified"){clearInterval(timer);localStorage.setItem("ali_stars_session",status.session_token);state.user=status.user;state.member=true;hideGate();$("openBotBtn").textContent="حساب من";if(status.user.role==="admin")$("adminBtn").classList.remove("hidden");await loadProducts();openAccount();}
+        }catch(e){if(attempts>240){clearInterval(timer);$("status").textContent=e.message;}}
+        if(attempts>240)clearInterval(timer);
+      },2500);
+    }catch(e){openModal("⚠️","خطا در ورود",e.message,[{label:"بستن",primary:true}]);}
+    finally{$("openBotBtn").disabled=false;$("openBotBtn").textContent="ورود با تلگرام";}
+  }
+  $("openBotBtn").onclick=startWebsiteLogin;
   $("checkBtn").onclick=checkMembership;
+  if(!initData&&!localStorage.getItem("ali_stars_session"))$("openBotBtn").textContent="ورود با تلگرام";
   $("modal").addEventListener("click",e=>{if(e.target===$("modal"))$("modal").classList.remove("show");});
   if(!initData){loadProducts();}
   else checkMembership();
