@@ -413,7 +413,15 @@ async function handleApi(request, env, url) {
 export default {
   async fetch(req, env) {
     const u = new URL(req.url);
-    if (u.pathname === "/health") return Response.json({ ok: true, service: "ALI STARS", database: !!env.DB, telegramConfigured: !!env.BOT_TOKEN, channelGate: REQUIRED_CHANNEL, miniApp: MINI_APP_URL });
+    if (u.pathname === "/health") {
+      let database = false, telegram = false;
+      try { const row = await env.DB.prepare("SELECT 1 AS ok").first(); database = row?.ok === 1; } catch (error) { console.error("health database check failed", String(error)); }
+      if (env.BOT_TOKEN) {
+        try { const response = await fetch("https://api.telegram.org/bot" + env.BOT_TOKEN + "/getMe"); const result = await response.json(); telegram = response.ok && result.ok === true; } catch (error) { console.error("health Telegram check failed", String(error)); }
+      }
+      const ok = database && telegram;
+      return Response.json({ ok, service: "ALI STARS", database, telegram, channelGate: REQUIRED_CHANNEL, miniApp: MINI_APP_URL }, { status: ok ? 200 : 503, headers: apiCors(req) });
+    }
     if (u.pathname.startsWith("/api/")) {
       if (!env.DB || !env.BOT_TOKEN) return apiJson(req, { ok: false, error: "API configuration missing" }, 503);
       try { return await handleApi(req, env, u); }
