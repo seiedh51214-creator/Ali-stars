@@ -304,6 +304,17 @@ async function handleApi(request, env, url) {
       const headers=new Headers(apiCors(request));headers.set("Content-Type",imageResponse.headers.get("Content-Type")||"image/jpeg");headers.set("Cache-Control","private, no-store");
       return new Response(imageResponse.body,{status:200,headers});
     }
+    if (path === "/api/admin/payment-settings" && request.method === "GET") {
+      const row=await env.DB.prepare("SELECT setting_value FROM bot_settings WHERE setting_key=?").bind("payment_details").first();
+      return apiJson(request,{ok:true,details:row?.setting_value||""});
+    }
+    if (path === "/api/admin/payment-settings" && request.method === "PUT") {
+      let b;try{b=await request.json()}catch{return apiJson(request,{ok:false,error:"درخواست نامعتبر است."},400)}
+      const details=String(b.details||"").trim();
+      if(details.length>1200)return apiJson(request,{ok:false,error:"اطلاعات پرداخت حداکثر ۱۲۰۰ نویسه باشد."},400);
+      await env.DB.prepare("INSERT INTO bot_settings(setting_key,setting_value,updated_at) VALUES(?,?,datetime('now')) ON CONFLICT(setting_key) DO UPDATE SET setting_value=excluded.setting_value,updated_at=datetime('now')").bind("payment_details",details).run();
+      return apiJson(request,{ok:true});
+    }
     if (path === "/api/admin/summary" && request.method === "GET") {
       const [products,users,orders,pending,revenue] = await Promise.all([
         env.DB.prepare("SELECT COUNT(*) AS n FROM products WHERE active=1").first(),
