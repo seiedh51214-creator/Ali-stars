@@ -235,7 +235,61 @@ async function handleApi(request, env, url) {
   if (path === "/api/session" && request.method === "GET") {
     const auth = await miniAppUser(request, env);
     if (auth.error) return apiJson(request, { ok: false, error: auth.error, needJoin: !!auth.needJoin }, auth.status);
-    return apiJson(request, { ok: true, user: { id: String(auth.user.id), first_name: auth.user.first_name || "", username: auth.user.username || "" }, channel: REQUIRED_CHANNEL });
+    return apiJson(request, { ok: true, user: { id: String(auth.user.id), first_name: auth.user.first_name || "", username: auth.user.username || "", role: isAdmin(auth.user.id, env) ? "admin" : "customer" }, channel: REQUIRED_CHANNEL });
+  }
+  if (path.startsWith("/api/admin/")) {
+    const auth = await miniAppUser(request, env);
+    if (auth.error) return apiJson(request, { ok:false, error:auth.error, needJoin:!!auth.needJoin }, auth.status);
+    if (!isAdmin(auth.user.id, env)) return apiJson(request, { ok:false, error:"دسترسی مدیریت لازم است." }, 403);
+    if (path === "/api/admin/summary" && request.method === "GET") {
+      const [products,users,orders,pending,revenue] = await Promise.all([
+        env.DB.prepare("SELECT COUNT(*) AS n FROM products WHERE active=1").first(),
+        env.DB.prepare("SELECT COUNT(*) AS n FROM users").first(),
+        env.DB.prepare("SELECT COUNT(*) AS n FROM orders").first(),
+        env.DB.prepare("SELECT COUNT(*) AS n FROM orders WHERE status IN ('awaiting_payment','payment_submitted')").first(),
+        env.DB.prepare("SELECT COALESCE(SUM(total_toman),0) AS n FROM orders WHERE status IN ('approved','fulfilled')").first()
+      ]);
+      return apiJson(request,{ok:true,stats:{products:products?.n||0,users:users?.n||0,orders:orders?.n||0,pending:pending?.n||0,revenue:revenue?.n||0}});
+    }
+    if (path === "/api/admin/orders" && request.method === "GET") {
+      const r=await env.DB.prepare("SELECT o.id,o.status,o.total_toman,o.created_at,u.telegram_id,u.username,u.first_name FROM orders o JOIN users u ON u.id=o.user_id ORDER BY o.id DESC LIMIT 100").all();
+      return apiJson(request,{ok:true,orders:r.results||[]});
+    }
+    if (path === "/api/admin/users" && request.method === "GET") {
+      const r=await env.DB.prepare("SELECT id,telegram_id,username,first_name,is_blocked FROM users ORDER BY id DESC LIMIT 200").all();
+      return apiJson(request,{ok:true,users:r.results||[]});
+    }
+    if (path === "/api/admin/products" && request.method === "GET") {
+      const r=await env.DB.prepare("SELECT id,type,title,description,price_toman,stars_amount,active,photo_file_id FROM products ORDER BY sort_order,id DESC").all();
+      return apiJson(request,{ok:true,products:(r.results||[]).map(p=>({...p,photo_url:p.photo_file_id?url.origin+"/api/product-image?id="+p.id:null}))});
+    }
+    if (path === "/api/admin/products" && request.method === "POST") {
+      let b;try{b=await request.json()}catch{return apiJson(request,{ok:false,error:"درخواست نامعتبر است."},400)}
+      const type=b.type==="gift"?"gift":"stars", title=String(b.title||"").trim(), price=Number(b.price_toman), amount=type==="stars"?Number(b.stars_amount):null;
+      if(title.length<2||title.length>80||!Number.isSafeInteger(price)||price<1||(type==="stars"&&(!Number.isSafeInteger(amount)||amount<1)))return apiJson(request,{ok:false,error:"اطلاعات محصول معتبر نیست."},400);
+      const result=await env.DB.prepare("INSERT INTO products(type,title,description,price_toman,stars_amount) VALUES(?,?,?,?,?)").bind(type,title,String(b.description||"").slice(0,500)||null,price,amount).run();
+      return apiJson(request,{ok:true,id:result.meta.last_row_id},201);
+    }
+    if (path === "/api/admin/products" && request.method === "PUT") {
+      let b;try{b=await request.json()}catch{return apiJson(request,{ok:false,error:"درخواست نامعتبر است."},400)}
+      const id=Number(b.id),title=String(b.title||"").trim(),price=Number(b.price_toman),amount=b.stars_amount==null?null:Number(b.stars_amount);
+      if(!Number.isSafeInteger(id)||id<1||title.length<2||title.length>80||!Number.isSafeInteger(price)||price<1)return apiJson(request,{ok:false,error:"اطلاعات محصول معتبر نیست."},400);
+      await env.DB.prepare("UPDATE products SET title=?,description=?,price_toman=?,stars_amount=?,active=?,updated_at=datetime('now') WHERE id=?").bind(title,String(b.description||"").slice(0,500)||null,price,amount,b.active===false?0:1,id).run();
+      return apiJson(request,{ok:true});
+    }
+    if (path === "/api/admin/products" && request.method === "DELETE") {
+      const id=Number(url.searchParams.get("id"));if(!Number.isSafeInteger(id)||id<1)return apiJson(request,{ok:false,error:"شناسه محصول معتبر نیست."},400);
+      await env.DB.prepare("DELETE FROM products WHERE id=?").bind(id).run();
+      return apiJson(request,{ok:true});
+    }
+    if (path === "/api/admin/order-status" && request.method === "POST") {
+      let b;try{b=await request.json()}catch{return apiJson(request,{ok:false,error:"درخواست نامعتبر است."},400)}
+      const id=Number(b.id),allowed=["awaiting_payment","payment_submitted","approved","rejected","fulfilled","cancelled"];
+      if(!Number.isSafeInteger(id)||id<1||!allowed.includes(b.status))return apiJson(request,{ok:false,error:"وضعیت سفارش معتبر نیست."},400);
+      await env.DB.prepare("UPDATE orders SET status=?,updated_at=datetime('now') WHERE id=?").bind(b.status,id).run();
+      return apiJson(request,{ok:true});
+    }
+    return apiJson(request,{ok:false,error:"مسیر مدیریت پیدا نشد."},404);
   }
   if (path === "/api/orders" && (request.method === "GET" || request.method === "POST")) {
     const auth = await miniAppUser(request, env);
