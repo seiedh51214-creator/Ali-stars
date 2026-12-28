@@ -246,7 +246,7 @@ async function handleApi(request, env, url) {
     const row=await env.DB.prepare("SELECT status,telegram_id,session_hash,expires_at FROM web_login_challenges WHERE token=?").bind(token).first();
     if(!row||row.expires_at<Math.floor(Date.now()/1000))return apiJson(request,{ok:false,error:"مهلت ورود تمام شده است."},410);
     if(row.status!=="verified")return apiJson(request,{ok:true,status:"pending"});
-    const raw=await env.DB.prepare("SELECT token_hash FROM web_sessions WHERE token_hash=? AND expires_at>?").bind(row.session_hash,Math.floor(Date.now()/1000)).first();
+    const raw=await env.DB.prepare("SELECT token_hash FROM web_sessions WHERE token_hash=? AND expires_at>?").bind(await sha256(row.session_hash),Math.floor(Date.now()/1000)).first();
     if(!raw)return apiJson(request,{ok:false,error:"نشست ورود منقضی شده است."},410);
     const u=await env.DB.prepare("SELECT telegram_id,username,first_name FROM users WHERE telegram_id=?").bind(String(row.telegram_id)).first();
     return apiJson(request,{ok:true,status:"verified",session_token:row.session_hash,user:{id:String(u.telegram_id),username:u.username||"",first_name:u.first_name||"",role:isAdmin(u.telegram_id,env)?"admin":"customer"}});
@@ -409,7 +409,7 @@ async function handleMessage(m, env) {
       if(!token){await clearSession(env,id);return tg(env,"sendMessage",{chat_id:chat,text:"درخواست ورود منقضی شده است. دوباره از سایت اقدام کن.",reply_markup:{remove_keyboard:true}});}
       const raw=randomToken(),hash=await sha256(raw),expires=Math.floor(Date.now()/1000)+2592000;
       await env.DB.prepare("INSERT INTO web_sessions(token_hash,telegram_id,expires_at) VALUES(?,?,?)").bind(hash,id,expires).run();
-      await env.DB.prepare("UPDATE web_login_challenges SET status='verified',telegram_id=?,session_hash=? WHERE token=?").bind(id,hash,challenge).run();
+      await env.DB.prepare("UPDATE web_login_challenges SET status='verified',telegram_id=?,session_hash=? WHERE token=?").bind(id,raw,challenge).run();
       await clearSession(env,id);
       return tg(env,"sendMessage",{chat_id:chat,text:"شماره تلفن و حساب تلگرامت تأیید شد. حالا به سایت برگرد؛ ورود به‌صورت خودکار تکمیل می‌شود. ✅",reply_markup:{remove_keyboard:true}});
     }
