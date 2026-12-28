@@ -11,8 +11,13 @@ async function tg(env, method, payload) {
   if (!j.ok) throw new Error(j.description || "Telegram API error");
   return j.result;
 }
-const msg = (env, chat, text, reply_markup) =>
-  tg(env, "sendMessage", { chat_id: chat, text, ...(reply_markup ? { reply_markup } : {}) });
+const msg = (env, chat, text, reply_markup) => {
+  const markup = reply_markup ? structuredClone(reply_markup) : { inline_keyboard: [] };
+  if (markup.inline_keyboard && !markup.inline_keyboard.some(row => row.some(b => b.callback_data === "ui:cancel"))) {
+    markup.inline_keyboard.push([{ text: "✖️ لغو عملیات", callback_data: "ui:cancel" }]);
+  }
+  return tg(env, "sendMessage", { chat_id: chat, text, ...(markup.inline_keyboard?.length ? { reply_markup: markup } : {}) });
+};
 
 async function getSession(env, id) {
   const r = await env.DB.prepare("SELECT state,data_json FROM admin_sessions WHERE telegram_id=?").bind(String(id)).first();
@@ -35,7 +40,10 @@ async function sendSticker(env, chat, key) {
 }
 async function sendMenu(chat, env) {
   await sendSticker(env, chat, "welcome");
-  return msg(env, chat, "به فروشگاه ALI STARS خوش آمدی! ✨\nاز منوی زیر محصول موردنظرت را انتخاب کن:", {
+  const commands = isAdmin(chat, env)
+    ? "\n\nدستورهای قابل استفاده:\n/start یا /menu — نمایش منو\n/admin — پنل مدیریت\n/cancel — لغو مرحله جاری\n/myid — نمایش شناسه تلگرام\n/done شناسه — ثبت تحویل سفارش\n/broadcast متن — ارسال پیام همگانی"
+    : "\n\nدستورهای قابل استفاده:\n/start یا /menu — نمایش فروشگاه\n/cancel — خروج از مرحله جاری\n/myid — نمایش شناسه تلگرام\nبرای دیدن سفارش‌ها از دکمه «سفارش‌های من» استفاده کن.";
+  return msg(env, chat, "به فروشگاه ALI STARS خوش آمدی! ✨\nاز منوی زیر محصول موردنظرت را انتخاب کن:"+commands, {
     inline_keyboard: [
       [{ text: "⭐ خرید Telegram Stars", callback_data: "shop:stars" }],
       [{ text: "🎁 خرید Telegram Gifts", callback_data: "shop:gift" }],
@@ -76,9 +84,18 @@ async function handleMessage(m, env) {
   await env.DB.prepare("INSERT INTO users(telegram_id,username,first_name) VALUES(?,?,?) ON CONFLICT(telegram_id) DO UPDATE SET username=excluded.username,first_name=excluded.first_name")
     .bind(id, m.from.username || null, m.from.first_name || null).run();
 
+  const t = (m.text || "").trim();
+  if (t === "/start" || t === "/menu") {
+    if (isAdmin(id, env)) await clearSession(env, id);
+    return sendMenu(chat, env);
+  }
+  if (t === "/cancel") {
+    if (isAdmin(id, env)) await clearSession(env, id);
+    return msg(env, chat, "مرحلهٔ جاری لغو شد. برای شروع دوباره /start را بفرست.");
+  }
+
   if (isAdmin(id, env)) {
     const session = await getSession(env, id);
-    if (m.text?.trim() === "/cancel") { await clearSession(env, id); return msg(env, chat, "عملیات لغو شد."); }
     if (session?.state === "sticker_upload" && m.sticker?.file_id) {
       await env.DB.prepare("INSERT INTO bot_settings(setting_key,setting_value,updated_at) VALUES(?,?,datetime('now')) ON CONFLICT(setting_key) DO UPDATE SET setting_value=excluded.setting_value,updated_at=datetime('now')")
         .bind("sticker_" + session.data.key, m.sticker.file_id).run();
@@ -149,10 +166,7 @@ async function handleMessage(m, env) {
     return receiveReceipt(m, env, id, chat, o);
   }
 
-  const t = (m.text || "").trim();
-  if (t === "/start" || t === "/menu") return sendMenu(chat, env);
   if (t === "/myid") return msg(env, chat, `شناسه تلگرام: ${id}`);
-  if (t === "/cancel" && isAdmin(id, env)) { await clearSession(env, id); return msg(env, chat, "عملیات لغو شد."); }
   if (t === "/admin" && isAdmin(id, env)) return adminHome(chat, env);
   if (t.startsWith("/done ") && isAdmin(id, env)) {
     const oid = Number(t.slice(6).trim());
@@ -202,7 +216,7 @@ async function showProducts(chat, env, type) {
   await sendSticker(env, chat, "catalog");
   for (const p of products) {
     const caption = `${p.type === "stars" ? "⭐" : "🎁"} ${p.title}\n${p.stars_amount ? "تعداد: " + money(p.stars_amount) + " Stars\n" : ""}${p.description ? p.description + "\n" : ""}قیمت: ${money(p.price_toman)} تومان`;
-    const keyboard = { inline_keyboard: [[{ text: "🛒 ثبت سفارش", callback_data: `product:${p.id}` }]] };
+    const keyboard = { inline_keyboard: [[{ text: "🛒 ثبت سفارش", callback_data: `product:${p.id}` }], [{ text: "✖️ انصراف از خرید", callback_data: "ui:cancel" }]] };
     if (p.photo_file_id) await tg(env, "sendPhoto", { chat_id: chat, photo: p.photo_file_id, caption, reply_markup: keyboard });
     else await msg(env, chat, caption, keyboard);
   }
@@ -212,6 +226,10 @@ async function showProducts(chat, env, type) {
 async function handleCallback(q, env) {
   const chat = String(q.message.chat.id), uid = String(q.from.id), d = q.data || "";
   await tg(env, "answerCallbackQuery", { callback_query_id: q.id });
+  if (d === "ui:cancel") {
+    if (isAdmin(uid, env)) { await clearSession(env, uid); return adminHome(chat, env); }
+    return sendMenu(chat, env);
+  }
   if (d === "shop:home") return sendMenu(chat, env);
   if (d === "shop:stars" || d === "shop:gift") return showProducts(chat, env, d.split(":")[1]);
   if(d.startsWith("admin:")&&!isAdmin(uid,env))return msg(env,chat,"دسترسی غیرمجاز.");
@@ -312,6 +330,18 @@ async function handleCallback(q, env) {
     const r = await env.DB.prepare("SELECT id,status,total_toman FROM orders ORDER BY id DESC LIMIT 25").all();
     return msg(env, chat, (r.results || []).map(o => `#${o.id} — ${o.status} — ${money(o.total_toman)} تومان`).join("\n") || "سفارشی وجود ندارد.");
   }
+  if (d.startsWith("order:cancelask:")) {
+    const oid=Number(d.split(":")[2]);
+    const o=await env.DB.prepare("SELECT id FROM orders WHERE id=? AND user_id=(SELECT id FROM users WHERE telegram_id=?) AND status='awaiting_payment'").bind(oid,uid).first();
+    if(!o)return msg(env,chat,"این سفارش قابل لغو نیست یا قبلاً تغییر وضعیت داده است.");
+    return msg(env,chat,`آیا می‌خواهی سفارش #${oid} را لغو کنی؟`,{inline_keyboard:[[ {text:"بله، لغو سفارش",callback_data:`order:cancel:${oid}`},{text:"بازگشت",callback_data:"orders:mine"} ]]});
+  }
+  if (d.startsWith("order:cancel:")) {
+    const oid=Number(d.split(":")[2]);
+    const r=await env.DB.prepare("UPDATE orders SET status='cancelled',updated_at=datetime('now') WHERE id=? AND user_id=(SELECT id FROM users WHERE telegram_id=?) AND status='awaiting_payment'").bind(oid,uid).run();
+    if(!r.meta.changes)return msg(env,chat,"این سفارش قابل لغو نیست یا قبلاً تغییر وضعیت داده است.");
+    return msg(env,chat,`سفارش #${oid} لغو شد.`,{inline_keyboard:[[ {text:"📦 سفارش‌های من",callback_data:"orders:mine"} ],[{text:"🏠 فروشگاه",callback_data:"shop:home"}]]});
+  }
   if (d.startsWith("product:")) {
     const pid = Number(d.split(":")[1]);
     const p = await env.DB.prepare("SELECT * FROM products WHERE id=? AND active=1").bind(pid).first();
@@ -322,7 +352,7 @@ async function handleCallback(q, env) {
     const oid = r.meta.last_row_id;
     await env.DB.prepare("INSERT INTO order_items(order_id,product_id,product_title_snapshot,quantity,unit_price_toman) VALUES(?,?,?,?,?)").bind(oid, p.id, p.title, 1, p.price_toman).run();
     await sendSticker(env, chat, "order");
-    return msg(env, chat, `سفارش #${oid} ثبت شد.\n${p.title}${p.stars_amount ? "\nتعداد: " + money(p.stars_amount) + " Stars" : ""}\nمبلغ: ${money(p.price_toman)} تومان\n\n${env.PAYMENT_DETAILS || "اطلاعات پرداخت هنوز توسط مدیر تنظیم نشده است."}\n\nپس از پرداخت، تصویر رسید را همین‌جا ارسال کن.`, { inline_keyboard: [[{ text: "📦 سفارش‌های من", callback_data: "orders:mine" }], [{ text: "🏠 فروشگاه", callback_data: "shop:home" }]] });
+    return msg(env, chat, `سفارش #${oid} ثبت شد.\n${p.title}${p.stars_amount ? "\nتعداد: " + money(p.stars_amount) + " Stars" : ""}\nمبلغ: ${money(p.price_toman)} تومان\n\n${env.PAYMENT_DETAILS || "اطلاعات پرداخت هنوز توسط مدیر تنظیم نشده است."}\n\nپس از پرداخت، تصویر رسید را همین‌جا ارسال کن.`, { inline_keyboard: [[{ text: "📦 سفارش‌های من", callback_data: "orders:mine" }], [{ text: "✖️ لغو این سفارش", callback_data: `order:cancelask:${oid}` }], [{ text: "🏠 فروشگاه", callback_data: "shop:home" }]] });
   }
   if (d === "orders:mine") {
     const r = await env.DB.prepare("SELECT id,status,total_toman FROM orders WHERE user_id=(SELECT id FROM users WHERE telegram_id=?) ORDER BY id DESC LIMIT 10").bind(uid).all();
