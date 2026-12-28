@@ -149,7 +149,7 @@
     $("checkBtn").disabled=true;$("checkBtn").textContent="در حال بررسی...";
     try {
       const session=await api("/api/session");
-      state.user=session.user;state.member=true;hideGate();
+      state.user=session.user;state.member=true;hideGate();if(session.user.role==="admin")$("adminBtn").classList.remove("hidden");
       await loadProducts();
     } catch(e) {
       showGate(e.needJoin?"عضویت در کانال الزامی است":"ورود به فروشگاه",e.message);
