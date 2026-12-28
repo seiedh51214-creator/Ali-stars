@@ -386,9 +386,11 @@
     renderProductPage(p);
   }
   function renderProductPage(p) {
+    const main=$("mainContent"),page=$("productPage");
+    if(!main||!page){console.error("ALI STARS: product page containers are missing");return;}
     state.currentProductId=Number(p.id);
-    $("mainContent").classList.add("hidden");
-    const page=$("productPage");page.classList.remove("hidden");page.replaceChildren();
+    main.classList.add("hidden");
+    page.classList.remove("hidden");page.replaceChildren();
     const typeLabel=p.type==="stars"?"بستهٔ تلگرام استارز":"گیفت تلگرام";
     const icon=p.type==="stars"?"⭐":"🎁";
     const back=document.createElement("button");back.className="detail-back";back.type="button";back.textContent="→ بازگشت به فروشگاه";back.onclick=backToCatalog;
@@ -428,7 +430,10 @@
     showCatalogPage();
   }
   function showCatalogPage() {
-    state.currentProductId=null;$("productPage").classList.add("hidden");$("mainContent").classList.remove("hidden");
+    state.currentProductId=null;
+    const page=$("productPage"),main=$("mainContent");
+    if(page)page.classList.add("hidden");
+    if(main)main.classList.remove("hidden");
     document.title="ALI STARS | فروشگاه تلگرام";
   }
   function renderRoute() {
