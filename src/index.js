@@ -234,7 +234,7 @@ async function handleApi(request, env, url) {
   if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: apiCors(request) });
   if (path === "/api/login/start" && request.method === "POST") {
     await ensureWebAuthTables(env);
-    const token=randomToken(), expires=Math.floor(Date.now()/1000)+600;
+    const token=randomToken().slice(0,56), expires=Math.floor(Date.now()/1000)+600;
     await env.DB.prepare("INSERT INTO web_login_challenges(token,status,expires_at) VALUES(?,'pending',?)").bind(token,expires).run();
     const me=await tg(env,"getMe",{});
     return apiJson(request,{ok:true,challenge:token,bot_url:"https://t.me/"+me.username+"?start=web_"+token,expires_in:600});
@@ -242,7 +242,7 @@ async function handleApi(request, env, url) {
   if (path === "/api/login/status" && request.method === "GET") {
     await ensureWebAuthTables(env);
     const token=url.searchParams.get("challenge")||"";
-    if(!/^[a-f0-9]{64}$/.test(token))return apiJson(request,{ok:false,error:"درخواست ورود معتبر نیست."},400);
+    if(!/^[a-f0-9]{56}$/.test(token))return apiJson(request,{ok:false,error:"درخواست ورود معتبر نیست."},400);
     const row=await env.DB.prepare("SELECT status,telegram_id,session_hash,expires_at FROM web_login_challenges WHERE token=?").bind(token).first();
     if(!row||row.expires_at<Math.floor(Date.now()/1000))return apiJson(request,{ok:false,error:"مهلت ورود تمام شده است."},410);
     if(row.status!=="verified")return apiJson(request,{ok:true,status:"pending"});
@@ -390,7 +390,7 @@ async function handleMessage(m, env) {
     .bind(id, m.from.username || null, m.from.first_name || null).run();
 
   const t = (m.text || "").trim();
-  const loginMatch=t.match(/^\/start\s+web_([a-f0-9]{64})$/);
+  const loginMatch=t.match(/^\/start\s+web_([a-f0-9]{56})$/);
   if(loginMatch) {
     await ensureWebAuthTables(env);
     const challenge=await env.DB.prepare("SELECT token FROM web_login_challenges WHERE token=? AND status='pending' AND expires_at>?").bind(loginMatch[1],Math.floor(Date.now()/1000)).first();
