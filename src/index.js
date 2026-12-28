@@ -321,6 +321,18 @@ async function handleApi(request, env, url) {
       const r=await env.DB.prepare("SELECT id,telegram_id,username,first_name,is_blocked FROM users ORDER BY id DESC LIMIT 200").all();
       return apiJson(request,{ok:true,users:r.results||[]});
     }
+    if (path === "/api/admin/product-image" && request.method === "POST") {
+      let form;try{form=await request.formData()}catch{return apiJson(request,{ok:false,error:"فایل تصویر معتبر نیست."},400)}
+      const id=Number(form.get("id")),photo=form.get("photo");
+      if(!Number.isSafeInteger(id)||id<1||!photo||typeof photo==="string"||!String(photo.type||"").startsWith("image/")||photo.size>5*1024*1024)return apiJson(request,{ok:false,error:"تصویر باید معتبر و حداکثر ۵ مگابایت باشد."},400);
+      const upload=new FormData();upload.append("chat_id",String(env.ADMIN_TELEGRAM_ID));upload.append("photo",photo,"product-image");
+      const response=await fetch("https://api.telegram.org/bot"+env.BOT_TOKEN+"/sendPhoto",{method:"POST",body:upload});
+      const result=await response.json();if(!result.ok)return apiJson(request,{ok:false,error:"ارسال تصویر به تلگرام ناموفق بود."},502);
+      const photos=result.result?.photo||[];const fileId=photos[photos.length-1]?.file_id;
+      if(!fileId)return apiJson(request,{ok:false,error:"شناسه تصویر دریافت نشد."},502);
+      await env.DB.prepare("UPDATE products SET photo_file_id=?,updated_at=datetime('now') WHERE id=?").bind(fileId,id).run();
+      return apiJson(request,{ok:true});
+    }
     if (path === "/api/admin/products" && request.method === "GET") {
       const r=await env.DB.prepare("SELECT id,type,title,description,price_toman,stars_amount,active,photo_file_id FROM products ORDER BY sort_order,id DESC").all();
       return apiJson(request,{ok:true,products:(r.results||[]).map(p=>({...p,photo_url:p.photo_file_id?url.origin+"/api/product-image?id="+p.id:null}))});
