@@ -148,7 +148,7 @@
     ]);
   }
   async function createOrder(p) {
-    if(!initData){openModal("📱","ثبت سفارش در تلگرام","برای ثبت سفارش، این صفحه را از دکمهٔ فروشگاه داخل ربات تلگرام باز کن.",[{label:"متوجه شدم",primary:true}]);return;}
+    if(!initData&&!localStorage.getItem("ali_stars_session")){openModal("📱","ثبت سفارش در تلگرام","برای ثبت سفارش، این صفحه را از دکمهٔ فروشگاه داخل ربات تلگرام باز کن.",[{label:"متوجه شدم",primary:true}]);return;}
     try {
       $("status").textContent="در حال ثبت سفارش...";
       const result=await api("/api/orders",{method:"POST",body:JSON.stringify({productId:p.id})});
@@ -178,7 +178,7 @@
     } catch(e) {$("status").textContent=e.message;}
   }
   async function loadOrders() {
-    if(!initData){openModal("📱","سفارش‌های من","برای مشاهده سفارش‌ها، فروشگاه را از داخل مینی‌اپ تلگرام باز کن.",[{label:"متوجه شدم",primary:true}]);return;}
+    if(!initData&&!localStorage.getItem("ali_stars_session")){openModal("📱","سفارش‌های من","برای مشاهده سفارش‌ها، فروشگاه را از داخل مینی‌اپ تلگرام باز کن.",[{label:"متوجه شدم",primary:true}]);return;}
     try {
       const data=await api("/api/orders");
       const labels={awaiting_payment:"در انتظار پرداخت",payment_submitted:"رسید ارسال شده",approved:"پرداخت تأیید شده",rejected:"پرداخت رد شده",fulfilled:"تحویل شده",cancelled:"لغو شده"};
@@ -190,7 +190,7 @@
   function closePanel(id){$(id).classList.remove("show");}
   function showStats(host,items){host.replaceChildren();items.forEach(([n,l])=>{const el=document.createElement("div");el.className="dash-stat";el.innerHTML="<b>"+esc(n)+"</b><span>"+esc(l)+"</span>";host.appendChild(el);});}
   async function openAccount(){
-    if(!initData){openModal("🔐","ورود به حساب","برای دسترسی به حساب و سفارش‌ها، ابتدا ربات ALI STARS را باز کن و فروشگاه را از داخل آن اجرا کن.",[{label:"باشه",primary:true}]);return;}
+    if(!initData&&!localStorage.getItem("ali_stars_session")){openModal("🔐","ورود به حساب","برای دسترسی به حساب و سفارش‌ها، ابتدا ربات ALI STARS را باز کن و فروشگاه را از داخل آن اجرا کن.",[{label:"باشه",primary:true}]);return;}
     $("accountPanel").classList.add("show");$("accountName").textContent=(state.user?.first_name||"کاربر ALI STARS")+(state.user?.username?" · @"+state.user.username:"");
     try{const d=await api("/api/orders");showStats($("accountStats"),[[money((d.orders||[]).length),"تعداد سفارش‌ها"],[state.user?.role==="admin"?"مدیر":"مشتری","نوع حساب"]]);const host=$("accountOrders");host.replaceChildren();const labels={awaiting_payment:"در انتظار پرداخت",payment_submitted:"رسید ارسال شده",approved:"پرداخت تأیید شده",rejected:"پرداخت رد شده",fulfilled:"تحویل شده",cancelled:"لغو شده"};(d.orders||[]).forEach(o=>{const el=document.createElement("div");el.className="dash-row";el.innerHTML="<div><strong>سفارش #"+esc(o.id)+"</strong><small>"+esc(labels[o.status]||o.status)+"</small></div><b class='price'>"+money(o.total_toman)+" تومان</b>";host.appendChild(el);});if(!d.orders?.length)host.innerHTML='<div class="empty-dash">هنوز سفارشی ثبت نکرده‌ای.</div>';}catch(e){$("accountOrders").textContent=e.message;}
   }
@@ -233,7 +233,7 @@
   $("ordersBtn") && ($("ordersBtn").onclick=loadOrders);
   $("channelBtn").onclick=$("joinBtn").onclick=()=>{if(webApp)webApp.openTelegramLink(CHANNEL);else window.open(CHANNEL,"_blank","noopener");};
   async function startWebsiteLogin(){
-    if(initData){openAccount();return;}
+    if(initData||localStorage.getItem("ali_stars_session")){openAccount();return;}
     try{
       $("openBotBtn").disabled=true;$("openBotBtn").textContent="در حال اتصال...";
       const result=await api("/api/login/start",{method:"POST",body:"{}"});
