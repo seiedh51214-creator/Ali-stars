@@ -12,7 +12,8 @@ async function tg(env, method, payload) {
   if (!j.ok) throw new Error(j.description || "Telegram API error");
   return j.result;
 }
-const msg = (env, chat, text, reply_markup) => {
+const msg = async (env, chat, text, reply_markup) => {
+  await sendSticker(env, chat, "message");
   const markup = reply_markup ? structuredClone(reply_markup) : { inline_keyboard: [] };
   if (markup.inline_keyboard && !markup.inline_keyboard.some(row => row.some(b => b.callback_data === "ui:cancel"))) {
     markup.inline_keyboard.push([{ text: "✖️ لغو عملیات", callback_data: "ui:cancel" }]);
@@ -176,6 +177,7 @@ async function handleMessage(m, env) {
     if (!o) return msg(env, chat, "سفارش تأییدشده پیدا نشد.");
     await env.DB.prepare("UPDATE orders SET status='fulfilled',updated_at=datetime('now') WHERE id=?").bind(oid).run();
     const u = await env.DB.prepare("SELECT telegram_id FROM users WHERE id=?").bind(o.user_id).first();
+    await sendSticker(env, u.telegram_id, "delivery");
     await msg(env, u.telegram_id, `سفارش #${oid} تحویل داده شد. ممنون از خریدت! ⭐`);
     return msg(env, chat, "تحویل سفارش ثبت شد. ✅");
   }
@@ -193,6 +195,7 @@ async function receiveReceipt(m, env, id, chat, order) {
   const file = m.photo[m.photo.length - 1].file_id;
   await env.DB.prepare("INSERT INTO payment_submissions(order_id,telegram_file_id) VALUES(?,?)").bind(order.id, file).run();
   await env.DB.prepare("UPDATE orders SET status='payment_submitted',updated_at=datetime('now') WHERE id=?").bind(order.id).run();
+  await sendSticker(env, chat, "receipt_received");
   await msg(env, chat, `رسید سفارش #${order.id} دریافت شد و برای بررسی مدیر ارسال شد. ✅`);
   return tg(env, "sendPhoto", { chat_id: env.ADMIN_TELEGRAM_ID, photo: file, caption: `رسید جدید سفارش #${order.id} از کاربر ${id}`, reply_markup: { inline_keyboard: [[{ text: "تأیید پرداخت", callback_data: `pay:approve:${order.id}` }, { text: "رد پرداخت", callback_data: `pay:reject:${order.id}` }]] } });
 }
@@ -215,18 +218,40 @@ async function showProducts(chat, env, type) {
     return msg(env, chat, type === "stars" ? "فعلاً بسته‌ای از Telegram Stars ثبت نشده است." : "فعلاً گیفتی ثبت نشده است.", { inline_keyboard: [[{ text: "↩️ بازگشت به فروشگاه", callback_data: "shop:home" }]] });
   }
   await sendSticker(env, chat, "catalog");
-  for (const p of products) {
-    const caption = `${p.type === "stars" ? "⭐" : "🎁"} ${p.title}\n${p.stars_amount ? "تعداد: " + money(p.stars_amount) + " Stars\n" : ""}${p.description ? p.description + "\n" : ""}قیمت: ${money(p.price_toman)} تومان`;
-    const keyboard = { inline_keyboard: [[{ text: "🛒 ثبت سفارش", callback_data: `product:${p.id}` }], [{ text: "✖️ انصراف از خرید", callback_data: "ui:cancel" }]] };
-    if (p.photo_file_id) await tg(env, "sendPhoto", { chat_id: chat, photo: p.photo_file_id, caption, reply_markup: keyboard });
-    else await msg(env, chat, caption, keyboard);
-  }
-  return msg(env, chat, "برای خرید، دکمه ثبت سفارش محصول دلخواهت را بزن.", { inline_keyboard: [[{ text: "↩️ بازگشت به فروشگاه", callback_data: "shop:home" }]] });
+  const keyboard = products.slice(0, 90).map(p => [{
+    text: `${p.type === "stars" ? "⭐" : "🎁"} ${p.title} — ${money(p.price_toman)} تومان`,
+    callback_data: `product:view:${p.id}`
+  }]);
+  keyboard.push([{ text: "↩️ بازگشت به فروشگاه", callback_data: "shop:home" }]);
+  return msg(env, chat, "محصول موردنظرت را انتخاب کن تا عکس و مشخصات کامل آن نمایش داده شود:", { inline_keyboard: keyboard });
+}
+
+function callbackStickerKey(data) {
+  if (data === "shop:stars") return "menu_stars";
+  if (data === "shop:gift") return "menu_gifts";
+  if (data === "orders:mine") return "menu_orders";
+  if (data === "ui:cancel" || data === "admin:cancel") return "cancel";
+  if (data === "admin:home") return "admin_home";
+  if (data === "admin:products") return "admin_products";
+  if (data === "admin:add") return "product_added";
+  if (data.startsWith("product:view:")) return "product_detail";
+  if (data.startsWith("product:")) return "order_created";
+  if (data.startsWith("order:cancel")) return "order_cancelled";
+  if (data.startsWith("pay:approve:")) return "payment_approved";
+  if (data.startsWith("pay:reject:")) return "payment_rejected";
+  if (data.startsWith("admin:delete")) return "product_deleted";
+  if (data.startsWith("admin:field:") || data.startsWith("admin:toggle:")) return "product_updated";
+  if (data.startsWith("admin:")) return "admin_home";
+  return "success";
 }
 
 async function handleCallback(q, env) {
   const chat = String(q.message.chat.id), uid = String(q.from.id), d = q.data || "";
   await tg(env, "answerCallbackQuery", { callback_query_id: q.id });
+  if (!d.startsWith("admin:sticker:")) {
+    const eventKey = callbackStickerKey(d);
+    if (eventKey) await sendSticker(env, chat, eventKey);
+  }
   if (d === "ui:cancel") {
     if (isAdmin(uid, env)) { await clearSession(env, uid); return adminHome(chat, env); }
     return sendMenu(chat, env);
@@ -251,10 +276,16 @@ async function handleCallback(q, env) {
     if (!isAdmin(uid, env)) return msg(env, chat, "دسترسی غیرمجاز.");
     return msg(env, chat, "برای هر بخش، یک استیکر متحرک از تلگرام بفرست. ابتدا دکمه را بزن، سپس خود استیکر را ارسال کن:", {
       inline_keyboard: [
-        [{ text: "👋 استیکر خوش‌آمدگویی", callback_data: "admin:sticker:welcome" }],
-        [{ text: "🛍 استیکر فهرست محصولات", callback_data: "admin:sticker:catalog" }],
-        [{ text: "🧾 استیکر ثبت سفارش", callback_data: "admin:sticker:order" }],
-        [{ text: "✅ استیکر موفقیت", callback_data: "admin:sticker:success" }],
+        [{ text: "👋 خوش‌آمدگویی", callback_data: "admin:sticker:welcome" }, { text: "💬 همه پیام‌ها", callback_data: "admin:sticker:message" }],
+        [{ text: "⭐ انتخاب استارز", callback_data: "admin:sticker:menu_stars" }, { text: "🎁 انتخاب گیفت", callback_data: "admin:sticker:menu_gifts" }],
+        [{ text: "📦 سفارش‌های من", callback_data: "admin:sticker:menu_orders" }, { text: "🛍 فهرست محصولات", callback_data: "admin:sticker:catalog" }],
+        [{ text: "🔎 جزئیات محصول", callback_data: "admin:sticker:product_detail" }, { text: "🧾 ثبت سفارش", callback_data: "admin:sticker:order_created" }],
+        [{ text: "✖️ لغو عملیات", callback_data: "admin:sticker:cancel" }, { text: "🚫 لغو سفارش", callback_data: "admin:sticker:order_cancelled" }],
+        [{ text: "📨 دریافت رسید", callback_data: "admin:sticker:receipt_received" }, { text: "✅ پرداخت تأیید", callback_data: "admin:sticker:payment_approved" }],
+        [{ text: "❌ پرداخت رد", callback_data: "admin:sticker:payment_rejected" }, { text: "🚚 تحویل سفارش", callback_data: "admin:sticker:delivery" }],
+        [{ text: "⚙️ پنل مدیریت", callback_data: "admin:sticker:admin_home" }, { text: "➕ افزودن محصول", callback_data: "admin:sticker:product_added" }],
+        [{ text: "📋 مدیریت محصولات", callback_data: "admin:sticker:admin_products" }, { text: "📝 ویرایش محصول", callback_data: "admin:sticker:product_updated" }],
+        [{ text: "🗑 حذف محصول", callback_data: "admin:sticker:product_deleted" }, { text: "🎉 موفقیت عمومی", callback_data: "admin:sticker:success" }],
         [{ text: "↩️ بازگشت", callback_data: "admin:home" }]
       ]
     });
@@ -262,7 +293,7 @@ async function handleCallback(q, env) {
   if (d.startsWith("admin:sticker:")) {
     if (!isAdmin(uid, env)) return msg(env, chat, "دسترسی غیرمجاز.");
     const key = d.split(":")[2];
-    if (!["welcome", "catalog", "order", "success"].includes(key)) return;
+    if (!["welcome","message","menu_stars","menu_gifts","menu_orders","catalog","product_detail","order_created","cancel","order_cancelled","receipt_received","payment_approved","payment_rejected","delivery","admin_home","product_added","admin_products","product_updated","product_deleted","success"].includes(key)) return;
     await setSession(env, uid, "sticker_upload", { key });
     return msg(env, chat, "حالا استیکر متحرک موردنظر را همین‌جا ارسال کن. فایل استیکر در تنظیمات ربات ذخیره می‌شود.");
   }
@@ -343,6 +374,15 @@ async function handleCallback(q, env) {
     if(!r.meta.changes)return msg(env,chat,"این سفارش قابل لغو نیست یا قبلاً تغییر وضعیت داده است.");
     return msg(env,chat,`سفارش #${oid} لغو شد.`,{inline_keyboard:[[ {text:"📦 سفارش‌های من",callback_data:"orders:mine"} ],[{text:"🏠 فروشگاه",callback_data:"shop:home"}]]});
   }
+  if (d.startsWith("product:view:")) {
+    const pid = Number(d.split(":")[2]);
+    const p = await env.DB.prepare("SELECT * FROM products WHERE id=? AND active=1").bind(pid).first();
+    if (!p) return msg(env, chat, "این محصول دیگر در دسترس نیست.");
+    const details = `${p.type === "stars" ? "⭐ بسته تلگرام استارز" : "🎁 تلگرام گیفت"}\\n\\nنام: ${p.title}\\n${p.stars_amount ? "تعداد: " + money(p.stars_amount) + " Stars\\n" : ""}قیمت: ${money(p.price_toman)} تومان\\n\\nتوضیحات: ${p.description || "برای این محصول توضیحی ثبت نشده است."}`;
+    const keyboard = { inline_keyboard: [[{ text: "🛒 سفارش این محصول", callback_data: `product:${p.id}` }], [{ text: "↩️ بازگشت به محصولات", callback_data: p.type === "stars" ? "shop:stars" : "shop:gift" }]] };
+    if (p.photo_file_id) return tg(env, "sendPhoto", { chat_id: chat, photo: p.photo_file_id, caption: details, reply_markup: keyboard });
+    return msg(env, chat, details, keyboard);
+  }
   if (d.startsWith("product:")) {
     const pid = Number(d.split(":")[1]);
     const p = await env.DB.prepare("SELECT * FROM products WHERE id=? AND active=1").bind(pid).first();
@@ -371,7 +411,7 @@ async function handleCallback(q, env) {
     await env.DB.prepare("UPDATE orders SET status=?,updated_at=datetime('now') WHERE id=?").bind(next, oid).run();
     await env.DB.prepare("UPDATE payment_submissions SET status=?,reviewed_at=datetime('now') WHERE order_id=? AND status='pending'").bind(next, oid).run();
     const u = await env.DB.prepare("SELECT telegram_id FROM users WHERE id=?").bind(o.user_id).first();
-    if (action === "approve") await sendSticker(env, u.telegram_id, "success");
+    await sendSticker(env, u.telegram_id, action === "approve" ? "payment_approved" : "payment_rejected");
     await msg(env, u.telegram_id, action === "approve" ? `پرداخت سفارش #${oid} تأیید شد؛ منتظر تحویل مدیر باش. ✅` : `رسید سفارش #${oid} تأیید نشد؛ با پشتیبانی تماس بگیر.`);
     return msg(env, chat, action === "approve" ? "پرداخت تأیید شد." : "پرداخت رد شد.");
   }
