@@ -60,6 +60,7 @@ async function finishProduct(env, chat, adminId, photoFileId = null) {
   await env.DB.prepare("INSERT INTO products(type,title,description,price_toman,stars_amount,photo_file_id) VALUES(?,?,?,?,?,?)")
     .bind(d.type, d.title, d.description || null, Number(d.price_toman), d.type === "stars" ? Number(d.stars_amount) : null, photoFileId).run();
   await clearSession(env, adminId);
+  await sendSticker(env, chat, "product_added");
   await msg(env, chat, `محصول «${d.title}» با موفقیت ثبت شد. ✅\n${d.type === "stars" ? "تعداد استارز: " + money(d.stars_amount) + "\n" : ""}قیمت: ${money(d.price_toman)} تومان`, {
     inline_keyboard: [[{ text: "➕ افزودن محصول دیگر", callback_data: "admin:add" }], [{ text: "📋 فهرست محصولات", callback_data: "admin:products" }], [{ text: "🏠 منوی مدیریت", callback_data: "admin:home" }]]
   });
@@ -147,6 +148,7 @@ async function handleMessage(m, env) {
       else if(session.state==="edit_stars"){const n=parseNumeric(value);if(!Number.isSafeInteger(n)||n<1||n>10000000)return msg(env,chat,"تعداد استارز معتبر نیست؛ یک عدد صحیح مثبت بفرست.");await env.DB.prepare("UPDATE products SET stars_amount=?,updated_at=datetime('now') WHERE id=? AND type='stars'").bind(n,pid).run();}
       else {const description=value==="/clear"?null:value;if(description&&description.length>500)return msg(env,chat,"توضیحات حداکثر ۵۰۰ نویسه باشد.");await env.DB.prepare("UPDATE products SET description=?,updated_at=datetime('now') WHERE id=?").bind(description,pid).run();}
       await clearSession(env,id);
+      await sendSticker(env, chat, "product_updated");
       return msg(env,chat,"تغییرات محصول ذخیره شد. ✅",{inline_keyboard:[[ {text:"⚙️ مدیریت همین محصول",callback_data:`admin:product:${pid}`} ],[{text:"📋 فهرست محصولات",callback_data:"admin:products"}]]});
     }
     if(session?.state==="edit_photo"){
@@ -227,6 +229,7 @@ async function showProducts(chat, env, type) {
 }
 
 function callbackStickerKey(data) {
+  if (data === "shop:home") return "welcome";
   if (data === "shop:stars") return "menu_stars";
   if (data === "shop:gift") return "menu_gifts";
   if (data === "orders:mine") return "menu_orders";
@@ -336,6 +339,7 @@ async function handleCallback(q, env) {
     if(!p)return msg(env,chat,"این محصول قبلاً حذف شده است.");
     await env.DB.prepare("UPDATE order_items SET product_id=NULL WHERE product_id=?").bind(pid).run();
     await env.DB.prepare("DELETE FROM products WHERE id=?").bind(pid).run();
+    await sendSticker(env, chat, "product_deleted");
     await env.DB.prepare("INSERT INTO admin_audit(action,target_type,target_id,details) VALUES('product_deleted','product',?,?)").bind(String(pid),p.title).run();
     return msg(env,chat,`محصول «${p.title}» حذف شد. سوابق سفارش‌ها محفوظ ماندند. ✅`,{inline_keyboard:[[ {text:"📋 مدیریت محصولات",callback_data:"admin:products"} ],[{text:"🏠 پنل مدیریت",callback_data:"admin:home"}]]});
   }
@@ -392,8 +396,7 @@ async function handleCallback(q, env) {
     const r = await env.DB.prepare("INSERT INTO orders(user_id,total_toman) VALUES(?,?)").bind(u.id, p.price_toman).run();
     const oid = r.meta.last_row_id;
     await env.DB.prepare("INSERT INTO order_items(order_id,product_id,product_title_snapshot,quantity,unit_price_toman) VALUES(?,?,?,?,?)").bind(oid, p.id, p.title, 1, p.price_toman).run();
-    await sendSticker(env, chat, "order");
-    return msg(env, chat, `سفارش #${oid} ثبت شد.\n${p.title}${p.stars_amount ? "\nتعداد: " + money(p.stars_amount) + " Stars" : ""}\nمبلغ: ${money(p.price_toman)} تومان\n\n${env.PAYMENT_DETAILS || "اطلاعات پرداخت هنوز توسط مدیر تنظیم نشده است."}\n\nپس از پرداخت، تصویر رسید را همین‌جا ارسال کن.`, { inline_keyboard: [[{ text: "📦 سفارش‌های من", callback_data: "orders:mine" }], [{ text: "✖️ لغو این سفارش", callback_data: `order:cancelask:${oid}` }], [{ text: "🏠 فروشگاه", callback_data: "shop:home" }]] });
+      return msg(env, chat, `سفارش #${oid} ثبت شد.\n${p.title}${p.stars_amount ? "\nتعداد: " + money(p.stars_amount) + " Stars" : ""}\nمبلغ: ${money(p.price_toman)} تومان\n\n${env.PAYMENT_DETAILS || "اطلاعات پرداخت هنوز توسط مدیر تنظیم نشده است."}\n\nپس از پرداخت، تصویر رسید را همین‌جا ارسال کن.`, { inline_keyboard: [[{ text: "📦 سفارش‌های من", callback_data: "orders:mine" }], [{ text: "✖️ لغو این سفارش", callback_data: `order:cancelask:${oid}` }], [{ text: "🏠 فروشگاه", callback_data: "shop:home" }]] });
   }
   if (d === "orders:mine") {
     const r = await env.DB.prepare("SELECT id,status,total_toman FROM orders WHERE user_id=(SELECT id FROM users WHERE telegram_id=?) ORDER BY id DESC LIMIT 10").bind(uid).all();
