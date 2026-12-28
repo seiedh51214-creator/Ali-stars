@@ -54,7 +54,7 @@
 
 
 ## فروشگاه وب و Telegram Mini App
-- سایت فروشگاه از ریشهٔ مخزن و GitHub Pages منتشر می‌شود.
+- سایت فروشگاه از ریشهٔ مخزن و GitHub Pages با روش Deploy from a branch منتشر می‌شود؛ شاخهٔ main و پوشهٔ /(root) را انتخاب کن.
 - آدرس مورد انتظار: https://seiedh51214-creator.github.io/Ali-stars/
 - رابط وب از Worker با آدرس `https://ali-stars-bot.seiedh51214.workers.dev` برای فهرست محصولات و ثبت سفارش استفاده می‌کند.
 - اعتبارسنجی `Telegram.WebApp.initData` در Worker انجام می‌شود؛ داده‌های `initDataUnsafe` مبنای احراز هویت نیستند.
