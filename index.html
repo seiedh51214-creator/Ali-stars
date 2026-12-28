@@ -274,7 +274,7 @@
     if (initData) headers["X-Telegram-Init-Data"] = initData;
     const savedSession=localStorage.getItem("ali_stars_session");if(savedSession)headers["Authorization"]="Bearer "+savedSession;
     if (options.body) headers["Content-Type"] = "application/json";
-    const response = await fetch(API + path, { ...options, headers });
+    const response = await fetch(API + path, { ...options, headers, cache: "no-store" });
     let data = {}; try { data = await response.json(); } catch {}
     if (!response.ok) { const e = new Error(data.error || "خطا در ارتباط با سرور"); e.status = response.status; e.needJoin = !!data.needJoin; throw e; }
     return data;
@@ -335,11 +335,20 @@
     } finally {$("checkBtn").disabled=false;$("checkBtn").textContent="بررسی عضویت";}
   }
   async function loadProducts() {
-    $("status").textContent="در حال دریافت محصولات...";
+    const status=$("status");
+    status.style.display="flex";status.style.alignItems="center";status.style.gap="10px";status.style.flexWrap="wrap";
+    status.textContent="در حال دریافت محصولات...";
     try {
-      const data=await api("/api/products");state.products=data.products||[];render();
-      $("status").textContent=state.products.length?"":"هنوز محصول فعالی در فروشگاه ثبت نشده است.";
-    } catch(e) {$("status").textContent=e.message;}
+      const data=await api("/api/products");
+      if(!data || !Array.isArray(data.products)) throw new Error("پاسخ فهرست محصولات از سرور معتبر نیست.");
+      state.products=data.products;render();
+      status.textContent=state.products.length?"":"هنوز محصول فعالی در فروشگاه ثبت نشده است.";
+    } catch(e) {
+      state.products=[];render();status.replaceChildren();
+      const message=document.createElement("span");message.textContent="دریافت بسته‌ها ناموفق بود: "+e.message;
+      const retry=document.createElement("button");retry.type="button";retry.className="ghost";retry.textContent="تلاش دوباره";retry.onclick=loadProducts;
+      status.append(message,retry);
+    }
   }
   async function loadOrders() {
     if(!initData&&!localStorage.getItem("ali_stars_session")){openModal("📱","سفارش‌های من","برای مشاهده سفارش‌ها، فروشگاه را از داخل مینی‌اپ تلگرام باز کن.",[{label:"متوجه شدم",primary:true}]);return;}
