@@ -102,11 +102,13 @@ async function sendSticker(env, chat, key) {
 }
 async function sendMenu(chat, env) {
   await sendSticker(env, chat, "welcome");
+  try { await tg(env, "setChatMenuButton", { menu_button: { type: "web_app", text: "فروشگاه", web_app: { url: MINI_APP_URL } } }); } catch (error) { console.error("menu button setup failed", String(error)); }
   const commands = isAdmin(chat, env)
     ? "\n\nدستورهای قابل استفاده:\n/start یا /menu — نمایش منو\n/admin — پنل مدیریت\n/cancel — لغو مرحله جاری\n/myid — نمایش شناسه تلگرام\n/done شناسه — ثبت تحویل سفارش\n/broadcast متن — ارسال پیام همگانی"
     : "\n\nدستورهای قابل استفاده:\n/start یا /menu — نمایش فروشگاه\n/cancel — خروج از مرحله جاری\n/myid — نمایش شناسه تلگرام\nبرای دیدن سفارش‌ها از دکمه «سفارش‌های من» استفاده کن.";
   return msg(env, chat, "به فروشگاه ALI STARS خوش آمدی! ✨\nاز منوی زیر محصول موردنظرت را انتخاب کن:"+commands, {
     inline_keyboard: [
+      [{ text: "🛍 ورود به فروشگاه آنلاین", web_app: { url: MINI_APP_URL } }],
       [{ text: "⭐ خرید Telegram Stars", callback_data: "shop:stars" }],
       [{ text: "🎁 خرید Telegram Gifts", callback_data: "shop:gift" }],
       [{ text: "📦 سفارش‌های من", callback_data: "orders:mine" }]
@@ -126,10 +128,146 @@ async function finishProduct(env, chat, adminId, photoFileId = null) {
   });
 }
 
+
+const MINI_APP_URL = "https://seiedh51214-creator.github.io/Ali-stars/";
+const REQUIRED_CHANNEL = "@stars_gift_iran";
+const CHANNEL_URL = "https://t.me/stars_gift_iran";
+
+async function isChannelMember(env, telegramId) {
+  try {
+    const member = await tg(env, "getChatMember", { chat_id: REQUIRED_CHANNEL, user_id: Number(telegramId) });
+    return ["creator", "administrator", "member"].includes(member.status) ||
+      (member.status === "restricted" && member.is_member === true);
+  } catch (error) {
+    console.error("channel membership check failed", String(error));
+    return false;
+  }
+}
+async function showJoinPrompt(env, chat) {
+  return sendRichMessage(env, chat, "برای استفاده از ربات و فروشگاه ALI STARS ابتدا باید عضو کانال رسمی ما شوی. پس از عضویت، دکمهٔ بررسی عضویت را بزن.", {
+    inline_keyboard: [
+      [{ text: "📢 عضویت در کانال", url: CHANNEL_URL }],
+      [{ text: "🔄 بررسی عضویت", callback_data: "channel:check" }]
+    ]
+  });
+}
+function apiCors(request) {
+  const allowed = "https://seiedh51214-creator.github.io";
+  return {
+    "Access-Control-Allow-Origin": allowed,
+    "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+    "Access-Control-Allow-Headers": "Content-Type, X-Telegram-Init-Data",
+    "Access-Control-Max-Age": "86400",
+    "Vary": "Origin"
+  };
+}
+function apiJson(request, data, status = 200) {
+  return new Response(JSON.stringify(data), { status, headers: { "content-type": "application/json; charset=utf-8", ...apiCors(request) } });
+}
+async function verifyMiniAppInitData(initData, env) {
+  if (!initData || initData.length > 8192) return null;
+  try {
+    const params = new URLSearchParams(initData);
+    const receivedHash = params.get("hash");
+    if (!receivedHash) return null;
+    params.delete("hash");
+    params.delete("signature");
+    const authDate = Number(params.get("auth_date"));
+    const now = Math.floor(Date.now() / 1000);
+    if (!Number.isFinite(authDate) || authDate > now + 60 || now - authDate > 86400) return null;
+    const dataCheck = [...params.entries()].sort(([a],[b]) => a.localeCompare(b)).map(([k,v]) => k + "=" + v).join("\n");
+    const enc = new TextEncoder();
+    const webAppKey = await crypto.subtle.importKey("raw", enc.encode("WebAppData"), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+    const secret = await crypto.subtle.sign("HMAC", webAppKey, enc.encode(env.BOT_TOKEN));
+    const signingKey = await crypto.subtle.importKey("raw", secret, { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+    const signature = new Uint8Array(await crypto.subtle.sign("HMAC", signingKey, enc.encode(dataCheck)));
+    const actualHash = [...signature].map(b => b.toString(16).padStart(2, "0")).join("");
+    if (actualHash.length !== receivedHash.length) return null;
+    let mismatch = 0;
+    for (let i=0;i<actualHash.length;i++) mismatch |= actualHash.charCodeAt(i) ^ receivedHash.toLowerCase().charCodeAt(i);
+    if (mismatch !== 0) return null;
+    const user = JSON.parse(params.get("user") || "null");
+    if (!user || !Number.isSafeInteger(Number(user.id))) return null;
+    return user;
+  } catch (error) {
+    console.error("Mini App initData validation failed", String(error));
+    return null;
+  }
+}
+async function miniAppUser(request, env) {
+  const initData = request.headers.get("X-Telegram-Init-Data") || "";
+  const user = await verifyMiniAppInitData(initData, env);
+  if (!user) return { error: "اعتبار نشست تلگرام معتبر نیست. فروشگاه را دوباره از داخل ربات باز کن.", status: 401 };
+  if (!await isChannelMember(env, user.id) && !isAdmin(user.id, env)) {
+    return { error: "برای استفاده از فروشگاه ابتدا عضو کانال @stars_gift_iran شو.", status: 403, needJoin: true };
+  }
+  await env.DB.prepare("INSERT INTO users(telegram_id,username,first_name) VALUES(?,?,?) ON CONFLICT(telegram_id) DO UPDATE SET username=excluded.username,first_name=excluded.first_name")
+    .bind(String(user.id), user.username || null, user.first_name || null).run();
+  return { user };
+}
+async function handleApi(request, env, url) {
+  const path = url.pathname;
+  if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: apiCors(request) });
+  if (path === "/api/products" && request.method === "GET") {
+    const r = await env.DB.prepare("SELECT id,type,title,description,price_toman,stars_amount,photo_file_id FROM products WHERE active=1 ORDER BY sort_order,id").all();
+    const products = (r.results || []).map(p => ({
+      id: p.id, type: p.type, title: p.title, description: p.description || "",
+      price_toman: p.price_toman, stars_amount: p.stars_amount,
+      photo_url: p.photo_file_id ? url.origin + "/api/product-image?id=" + p.id : null
+    }));
+    return apiJson(request, { ok: true, products });
+  }
+  if (path === "/api/product-image" && request.method === "GET") {
+    const id = Number(url.searchParams.get("id"));
+    if (!Number.isSafeInteger(id) || id < 1) return new Response("Not found", { status: 404, headers: apiCors(request) });
+    const product = await env.DB.prepare("SELECT photo_file_id FROM products WHERE id=? AND active=1").bind(id).first();
+    if (!product?.photo_file_id) return new Response("Not found", { status: 404, headers: apiCors(request) });
+    const tgResponse = await fetch("https://api.telegram.org/bot" + env.BOT_TOKEN + "/getFile?file_id=" + encodeURIComponent(product.photo_file_id));
+    const tgResult = await tgResponse.json();
+    if (!tgResult.ok || !tgResult.result?.file_path) return new Response("Image unavailable", { status: 404, headers: apiCors(request) });
+    const imageResponse = await fetch("https://api.telegram.org/file/bot" + env.BOT_TOKEN + "/" + tgResult.result.file_path);
+    if (!imageResponse.ok) return new Response("Image unavailable", { status: 502, headers: apiCors(request) });
+    const headers = new Headers(apiCors(request));
+    headers.set("Content-Type", imageResponse.headers.get("Content-Type") || "image/jpeg");
+    headers.set("Cache-Control", "public, max-age=3600");
+    return new Response(imageResponse.body, { status: 200, headers });
+  }
+  if (path === "/api/session" && request.method === "GET") {
+    const auth = await miniAppUser(request, env);
+    if (auth.error) return apiJson(request, { ok: false, error: auth.error, needJoin: !!auth.needJoin }, auth.status);
+    return apiJson(request, { ok: true, user: { id: String(auth.user.id), first_name: auth.user.first_name || "", username: auth.user.username || "" }, channel: REQUIRED_CHANNEL });
+  }
+  if (path === "/api/orders" && (request.method === "GET" || request.method === "POST")) {
+    const auth = await miniAppUser(request, env);
+    if (auth.error) return apiJson(request, { ok: false, error: auth.error, needJoin: !!auth.needJoin }, auth.status);
+    const dbUser = await env.DB.prepare("SELECT id FROM users WHERE telegram_id=?").bind(String(auth.user.id)).first();
+    if (request.method === "GET") {
+      const r = await env.DB.prepare("SELECT id,status,total_toman FROM orders WHERE user_id=? ORDER BY id DESC LIMIT 20").bind(dbUser.id).all();
+      return apiJson(request, { ok: true, orders: r.results || [] });
+    }
+    let body;
+    try { body = await request.json(); } catch { return apiJson(request, { ok: false, error: "درخواست نامعتبر است." }, 400); }
+    const productId = Number(body.productId);
+    if (!Number.isSafeInteger(productId) || productId < 1) return apiJson(request, { ok: false, error: "محصول معتبر نیست." }, 400);
+    const product = await env.DB.prepare("SELECT id,type,title,price_toman,stars_amount FROM products WHERE id=? AND active=1").bind(productId).first();
+    if (!product) return apiJson(request, { ok: false, error: "این محصول دیگر در دسترس نیست." }, 404);
+    const created = await env.DB.prepare("INSERT INTO orders(user_id,total_toman) VALUES(?,?)").bind(dbUser.id, product.price_toman).run();
+    const orderId = created.meta.last_row_id;
+    await env.DB.prepare("INSERT INTO order_items(order_id,product_id,product_title_snapshot,quantity,unit_price_toman) VALUES(?,?,?,?,?)").bind(orderId, product.id, product.title, 1, product.price_toman).run();
+    return apiJson(request, { ok: true, order: { id: orderId, title: product.title, price_toman: product.price_toman, stars_amount: product.stars_amount }, payment_details: env.PAYMENT_DETAILS || "اطلاعات پرداخت هنوز توسط مدیر تنظیم نشده است." });
+  }
+  return apiJson(request, { ok: false, error: "مسیر پیدا نشد." }, 404);
+}
+
 export default {
   async fetch(req, env) {
     const u = new URL(req.url);
-    if (u.pathname === "/health") return Response.json({ ok: true, service: "ALI STARS", database: !!env.DB, telegramConfigured: !!env.BOT_TOKEN });
+    if (u.pathname === "/health") return Response.json({ ok: true, service: "ALI STARS", database: !!env.DB, telegramConfigured: !!env.BOT_TOKEN, channelGate: REQUIRED_CHANNEL, miniApp: MINI_APP_URL });
+    if (u.pathname.startsWith("/api/")) {
+      if (!env.DB || !env.BOT_TOKEN) return apiJson(req, { ok: false, error: "API configuration missing" }, 503);
+      try { return await handleApi(req, env, u); }
+      catch (error) { console.error("API error", String(error)); return apiJson(req, { ok: false, error: "خطای موقت سرور." }, 500); }
+    }
     if (u.pathname !== "/telegram/webhook" || req.method !== "POST") return new Response("Not found", { status: 404 });
     if (!env.DB || !env.BOT_TOKEN || !env.ADMIN_TELEGRAM_ID) return Response.json({ ok: false, error: "Worker secrets or DB binding missing" }, { status: 503 });
     let update;
@@ -148,6 +286,7 @@ async function handleMessage(m, env) {
     .bind(id, m.from.username || null, m.from.first_name || null).run();
 
   const t = (m.text || "").trim();
+  if (!isAdmin(id, env) && !await isChannelMember(env, id)) return showJoinPrompt(env, chat);
   if (t === "/start" || t === "/menu") {
     if (isAdmin(id, env)) await clearSession(env, id);
     return sendMenu(chat, env);
@@ -320,6 +459,11 @@ function callbackStickerKey(data) {
 async function handleCallback(q, env) {
   const chat = String(q.message.chat.id), uid = String(q.from.id), d = q.data || "";
   await tg(env, "answerCallbackQuery", { callback_query_id: q.id });
+  if (d === "channel:check") {
+    if (isAdmin(uid, env) || await isChannelMember(env, uid)) return sendMenu(chat, env);
+    return showJoinPrompt(env, chat);
+  }
+  if (!isAdmin(uid, env) && !await isChannelMember(env, uid)) return showJoinPrompt(env, chat);
   if (!d.startsWith("admin:sticker:")) {
     const eventKey = callbackStickerKey(d);
     if (eventKey) await sendSticker(env, chat, eventKey);
