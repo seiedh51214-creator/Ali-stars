@@ -376,9 +376,41 @@ async function handleCallback(q, env) {
         [{ text: "⚙️ پنل مدیریت", callback_data: "admin:sticker:admin_home" }, { text: "➕ افزودن محصول", callback_data: "admin:sticker:product_added" }],
         [{ text: "📋 مدیریت محصولات", callback_data: "admin:sticker:admin_products" }, { text: "📝 ویرایش محصول", callback_data: "admin:sticker:product_updated" }],
         [{ text: "🗑 حذف محصول", callback_data: "admin:sticker:product_deleted" }, { text: "🎉 موفقیت عمومی", callback_data: "admin:sticker:success" }],
+        [{ text: "🗑 حذف استیکرهای تنظیم‌شده", callback_data: "admin:stickers:remove" }],
         [{ text: "↩️ بازگشت", callback_data: "admin:home" }]
       ]
     });
+  }
+  if (d === "admin:stickers:remove") {
+    if (!isAdmin(uid, env)) return msg(env, chat, "دسترسی غیرمجاز.");
+    const keys = ["welcome","message","menu_stars","menu_gifts","menu_orders","catalog","product_detail","order_created","cancel","order_cancelled","receipt_received","payment_approved","payment_rejected","delivery","admin_home","product_added","admin_products","product_updated","product_deleted","success"];
+    const labels = {welcome:"خوش‌آمدگویی",message:"همه پیام‌ها",menu_stars:"بخش استارز",menu_gifts:"بخش گیفت",menu_orders:"سفارش‌های من",catalog:"فهرست محصولات",product_detail:"جزئیات محصول",order_created:"ثبت سفارش",cancel:"لغو عملیات",order_cancelled:"لغو سفارش",receipt_received:"دریافت رسید",payment_approved:"تأیید پرداخت",payment_rejected:"رد پرداخت",delivery:"تحویل سفارش",admin_home:"پنل مدیریت",product_added:"افزودن محصول",admin_products:"مدیریت محصولات",product_updated:"ویرایش محصول",product_deleted:"حذف محصول",success:"موفقیت عمومی"};
+    const rows = [];
+    for (const key of keys) {
+      const row = await env.DB.prepare("SELECT setting_value FROM bot_settings WHERE setting_key=?").bind("sticker_" + key).first();
+      if (row?.setting_value) rows.push([{text:"🗑 " + labels[key],callback_data:"admin:stickerremove:" + key}]);
+    }
+    rows.push([{text:"↩️ بازگشت به استیکرها",callback_data:"admin:stickers"}]);
+    return msg(env, chat, rows.length > 1 ? "استیکری را که می‌خواهی حذف کنی انتخاب کن. فقط استیکر ذخیره‌شده حذف می‌شود و تنظیمات ایموجی‌های اختصاصی دست‌نخورده می‌ماند." : "هنوز هیچ استیکری در پنل ذخیره نشده است.", {inline_keyboard:rows});
+  }
+  if (d.startsWith("admin:stickerremove:")) {
+    if (!isAdmin(uid, env)) return msg(env, chat, "دسترسی غیرمجاز.");
+    const key = d.split(":")[2];
+    if (!["welcome","message","menu_stars","menu_gifts","menu_orders","catalog","product_detail","order_created","cancel","order_cancelled","receipt_received","payment_approved","payment_rejected","delivery","admin_home","product_added","admin_products","product_updated","product_deleted","success"].includes(key)) return;
+    return msg(env, chat, "از حذف این استیکر مطمئنی؟", {inline_keyboard:[
+      [{text:"بله، حذف شود",callback_data:"admin:stickerremoveconfirm:" + key},{text:"انصراف",callback_data:"admin:stickers:remove"}]
+    ]});
+  }
+  if (d.startsWith("admin:stickerremoveconfirm:")) {
+    if (!isAdmin(uid, env)) return msg(env, chat, "دسترسی غیرمجاز.");
+    const key = d.split(":")[2];
+    if (!["welcome","message","menu_stars","menu_gifts","menu_orders","catalog","product_detail","order_created","cancel","order_cancelled","receipt_received","payment_approved","payment_rejected","delivery","admin_home","product_added","admin_products","product_updated","product_deleted","success"].includes(key)) return;
+    await env.DB.prepare("DELETE FROM bot_settings WHERE setting_key=?").bind("sticker_" + key).run();
+    return msg(env, chat, "استیکر انتخاب‌شده حذف شد. 🗑", {inline_keyboard:[
+      [{text:"🗑 حذف استیکرهای دیگر",callback_data:"admin:stickers:remove"}],
+      [{text:"🎞 تنظیم استیکرها",callback_data:"admin:stickers"}],
+      [{text:"🏠 پنل مدیریت",callback_data:"admin:home"}]
+    ]});
   }
   if (d.startsWith("admin:sticker:")) {
     if (!isAdmin(uid, env)) return msg(env, chat, "دسترسی غیرمجاز.");
