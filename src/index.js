@@ -436,8 +436,7 @@ async function handleApi(request, env, url) {
     const orderId = created.meta.last_row_id;
     await env.DB.prepare("INSERT INTO order_items(order_id,product_id,product_title_snapshot,quantity,unit_price_toman) VALUES(?,?,?,?,?)").bind(orderId, product.id, product.title, 1, product.price_toman).run();
     const payment=await env.DB.prepare("SELECT setting_value FROM bot_settings WHERE setting_key=?").bind("payment_details").first();
-      const payment=await env.DB.prepare("SELECT setting_value FROM bot_settings WHERE setting_key=?").bind("payment_details").first();
-      return msg(env, chat, `سفارش #${oid} ثبت شد.\n${p.title}${p.stars_amount ? "\nتعداد: " + money(p.stars_amount) + " Stars" : ""}\nمبلغ: ${money(p.price_toman)} تومان\n\n${payment?.setting_value || env.PAYMENT_DETAILS || "اطلاعات پرداخت هنوز توسط مدیر تنظیم نشده است."}\n\nپس از پرداخت، تصویر رسید را همین‌جا ارسال کن.`, { inline_keyboard: [[{ text: "📦 سفارش‌های من", callback_data: "orders:mine" }], [{ text: "✖️ لغو این سفارش", callback_data: `order:cancelask:${oid}` }], [{ text: "🏠 فروشگاه", callback_data: "shop:home" }]] });
+    return apiJson(request, { ok: true, order: { id: orderId, title: product.title, price_toman: product.price_toman, stars_amount: product.stars_amount }, payment_details: payment?.setting_value || env.PAYMENT_DETAILS || "اطلاعات پرداخت هنوز توسط مدیر تنظیم نشده است." });
   }
   return apiJson(request, { ok: false, error: "مسیر پیدا نشد." }, 404);
 }
