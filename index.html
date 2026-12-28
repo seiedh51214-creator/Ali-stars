@@ -534,7 +534,15 @@
     state.adminTab=tab;$("adminPanel").classList.add("show");$("adminContent").innerHTML='<div class="empty-dash">در حال دریافت اطلاعات...</div>';
     try{
       const summary=await api("/api/admin/summary");const s=summary.stats;showStats($("adminStats"),[[money(s.orders),"کل سفارش‌ها"],[money(s.pending),"سفارش‌های نیازمند بررسی"],[money(s.products),"محصولات فعال"],[money(s.users),"کاربران"],[money(s.revenue),"فروش تأییدشده · تومان"]]);
-      const data=await api("/api/admin/"+tab);const host=$("adminContent");host.replaceChildren();
+      const data=await api(tab==="payment"?"/api/admin/payment-settings":"/api/admin/"+tab);const host=$("adminContent");host.replaceChildren();
+      if(tab==="payment"){
+        const heading=document.createElement("h4");heading.textContent="روش پرداخت و اطلاعات کارت";
+        const help=document.createElement("p");help.className="detail-order-note";help.textContent="این اطلاعات پس از ثبت سفارش در سایت و ربات برای خریدار نمایش داده می‌شود.";
+        const area=document.createElement("textarea");area.value=data.details||"";area.placeholder="روش پرداخت: کارت‌به‌کارت\nشماره کارت: ...\nبه نام: ...";area.rows=6;area.style.cssText="width:100%;resize:vertical;background:#0b0e14;color:#fff;border:1px solid #ffffff24;border-radius:13px;padding:14px;font:inherit;line-height:2";
+        const save=document.createElement("button");save.className="gold-btn";save.type="button";save.textContent="ذخیره اطلاعات پرداخت";save.style.marginTop="12px";
+        save.onclick=async()=>{save.disabled=true;try{await api("/api/admin/payment-settings",{method:"PUT",body:JSON.stringify({details:area.value})});alert("اطلاعات پرداخت ذخیره شد.");}catch(e){alert(e.message);}finally{save.disabled=false;}};
+        host.append(heading,help,area,save);return;
+      }
       const rows=tab==="orders"?data.orders:tab==="products"?data.products:data.users;
       (rows||[]).forEach(item=>{const el=document.createElement("div");el.className="dash-row";let title="",sub="",actions="";
         if(tab==="orders"){title="سفارش #"+item.id;sub=(item.first_name||"کاربر")+" · "+item.status+" · "+money(item.total_toman)+" تومان";actions=(item.has_receipt?'<button class="small-btn" data-receipt="'+item.id+'">مشاهده رسید</button>':"")+'<button class="small-btn" data-order="'+item.id+'" data-status="approved">تأیید پرداخت</button><button class="small-btn" data-order="'+item.id+'" data-status="fulfilled">تحویل شد</button><button class="small-btn" data-order="'+item.id+'" data-status="rejected">رد پرداخت</button>';}
