@@ -343,11 +343,32 @@ async function handleApi(request, env, url) {
       await env.DB.prepare("DELETE FROM products WHERE id=?").bind(id).run();
       return apiJson(request,{ok:true});
     }
+    if (path === "/api/admin/user-block" && request.method === "POST") {
+      let b;try{b=await request.json()}catch{return apiJson(request,{ok:false,error:"درخواست نامعتبر است."},400)}
+      const telegramId=String(b.telegram_id||"");
+      if(!/^\\d{4,20}$/.test(telegramId))return apiJson(request,{ok:false,error:"شناسه کاربر معتبر نیست."},400);
+      await env.DB.prepare("UPDATE users SET is_blocked=? WHERE telegram_id=?").bind(b.blocked?1:0,telegramId).run();
+      return apiJson(request,{ok:true});
+    }
+    if (path === "/api/admin/broadcast" && request.method === "POST") {
+      let b;try{b=await request.json()}catch{return apiJson(request,{ok:false,error:"درخواست نامعتبر است."},400)}
+      const message=String(b.message||"").trim();
+      if(!message||message.length>3000)return apiJson(request,{ok:false,error:"متن پیام باید بین ۱ تا ۳۰۰۰ نویسه باشد."},400);
+      const users=await env.DB.prepare("SELECT telegram_id FROM users WHERE is_blocked=0").all();
+      let sent=0,failed=0;
+      for(const u of users.results||[]){try{await msg(env,u.telegram_id,message);sent++;}catch{failed++;}}
+      await env.DB.prepare("INSERT INTO broadcasts(message_text,sent_count,failed_count) VALUES(?,?,?)").bind(message,sent,failed).run();
+      return apiJson(request,{ok:true,sent,failed});
+    }
     if (path === "/api/admin/order-status" && request.method === "POST") {
       let b;try{b=await request.json()}catch{return apiJson(request,{ok:false,error:"درخواست نامعتبر است."},400)}
       const id=Number(b.id),allowed=["awaiting_payment","payment_submitted","approved","rejected","fulfilled","cancelled"];
       if(!Number.isSafeInteger(id)||id<1||!allowed.includes(b.status))return apiJson(request,{ok:false,error:"وضعیت سفارش معتبر نیست."},400);
+      const order=await env.DB.prepare("SELECT o.id,o.user_id,u.telegram_id FROM orders o JOIN users u ON u.id=o.user_id WHERE o.id=?").bind(id).first();
+      if(!order)return apiJson(request,{ok:false,error:"سفارش پیدا نشد."},404);
       await env.DB.prepare("UPDATE orders SET status=?,updated_at=datetime('now') WHERE id=?").bind(b.status,id).run();
+      const notices={approved:"پرداخت سفارش شما تأیید شد. برای ادامه مراحل، منتظر پیام بعدی باشید. ✅",rejected:"رسید پرداخت سفارش شما تأیید نشد. لطفاً برای پیگیری با پشتیبانی ارتباط بگیر.",fulfilled:"سفارش شما تحویل داده شد. ممنون از اعتمادت به ALI STARS! ⭐",cancelled:"سفارش شما لغو شد."};
+      if(notices[b.status]){try{await msg(env,order.telegram_id,"وضعیت سفارش #"+id+" تغییر کرد.\n"+notices[b.status]);}catch(error){console.error("order notification failed",String(error));}}
       return apiJson(request,{ok:true});
     }
     return apiJson(request,{ok:false,error:"مسیر مدیریت پیدا نشد."},404);
