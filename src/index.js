@@ -399,6 +399,25 @@ async function handleApi(request, env, url) {
     }
     return apiJson(request,{ok:false,error:"مسیر مدیریت پیدا نشد."},404);
   }
+  if (path === "/api/orders/receipt" && request.method === "POST") {
+    const auth=await miniAppUser(request,env);
+    if(auth.error)return apiJson(request,{ok:false,error:auth.error,needJoin:!!auth.needJoin},auth.status);
+    let form;try{form=await request.formData()}catch{return apiJson(request,{ok:false,error:"فایل رسید معتبر نیست."},400)}
+    const orderId=Number(form.get("orderId")),photo=form.get("photo");
+    if(!Number.isSafeInteger(orderId)||orderId<1||!photo||typeof photo==="string"||!String(photo.type||"").startsWith("image/")||photo.size>5*1024*1024)return apiJson(request,{ok:false,error:"رسید باید تصویر معتبر و حداکثر ۵ مگابایت باشد."},400);
+    const order=await env.DB.prepare("SELECT o.id,o.status,u.telegram_id FROM orders o JOIN users u ON u.id=o.user_id WHERE o.id=? AND u.telegram_id=?").bind(orderId,String(auth.user.id)).first();
+    if(!order)return apiJson(request,{ok:false,error:"سفارش متعلق به این حساب نیست."},404);
+    if(!["awaiting_payment","rejected"].includes(order.status))return apiJson(request,{ok:false,error:"این سفارش در وضعیت دریافت رسید نیست."},409);
+    const upload=new FormData();upload.append("chat_id",String(env.ADMIN_TELEGRAM_ID));upload.append("photo",photo,"payment-receipt");upload.append("caption","رسید جدید سفارش #"+orderId+" از کاربر "+String(auth.user.id));
+    const response=await fetch("https://api.telegram.org/bot"+env.BOT_TOKEN+"/sendPhoto",{method:"POST",body:upload});
+    let result;try{result=await response.json()}catch{return apiJson(request,{ok:false,error:"ارسال رسید به مدیر ناموفق بود."},502)}
+    if(!response.ok||!result.ok)return apiJson(request,{ok:false,error:"ارسال رسید به مدیر ناموفق بود."},502);
+    const photos=result.result?.photo||[],fileId=photos[photos.length-1]?.file_id;
+    if(!fileId)return apiJson(request,{ok:false,error:"شناسه رسید دریافت نشد."},502);
+    await env.DB.prepare("INSERT INTO payment_submissions(order_id,telegram_file_id) VALUES(?,?)").bind(orderId,fileId).run();
+    await env.DB.prepare("UPDATE orders SET status='payment_submitted',updated_at=datetime('now') WHERE id=?").bind(orderId).run();
+    return apiJson(request,{ok:true});
+  }
   if (path === "/api/orders" && (request.method === "GET" || request.method === "POST")) {
     const auth = await miniAppUser(request, env);
     if (auth.error) return apiJson(request, { ok: false, error: auth.error, needJoin: !!auth.needJoin }, auth.status);
@@ -416,7 +435,8 @@ async function handleApi(request, env, url) {
     const created = await env.DB.prepare("INSERT INTO orders(user_id,total_toman) VALUES(?,?)").bind(dbUser.id, product.price_toman).run();
     const orderId = created.meta.last_row_id;
     await env.DB.prepare("INSERT INTO order_items(order_id,product_id,product_title_snapshot,quantity,unit_price_toman) VALUES(?,?,?,?,?)").bind(orderId, product.id, product.title, 1, product.price_toman).run();
-    return apiJson(request, { ok: true, order: { id: orderId, title: product.title, price_toman: product.price_toman, stars_amount: product.stars_amount }, payment_details: env.PAYMENT_DETAILS || "اطلاعات پرداخت هنوز توسط مدیر تنظیم نشده است." });
+    const payment=await env.DB.prepare("SELECT setting_value FROM bot_settings WHERE setting_key=?").bind("payment_details").first();
+    return apiJson(request, { ok: true, order: { id: orderId, title: product.title, price_toman: product.price_toman, stars_amount: product.stars_amount }, payment_details: payment?.setting_value || env.PAYMENT_DETAILS || "اطلاعات پرداخت هنوز توسط مدیر تنظیم نشده است." });
   }
   return apiJson(request, { ok: false, error: "مسیر پیدا نشد." }, 404);
 }
