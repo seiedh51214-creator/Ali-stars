@@ -588,7 +588,11 @@ async function handleCallback(q, env) {
   const chat = String(q.message.chat.id), uid = String(q.from.id), d = q.data || "";
   await tg(env, "answerCallbackQuery", { callback_query_id: q.id });
   if (d === "channel:check") {
-    if (isAdmin(uid, env) || await isChannelMember(env, uid)) return sendMenu(chat, env);
+    if (isAdmin(uid, env) || await isChannelMember(env, uid)) {
+      const loginSession=await getSession(env,uid);
+      if(loginSession?.state==="web_login") return tg(env,"sendMessage",{chat_id:chat,text:"عضویت تأیید شد. حالا شماره تلفن همین حساب تلگرام را با دکمه زیر به اشتراک بگذار.",reply_markup:{keyboard:[[{text:"📱 تأیید شماره و ورود به سایت",request_contact:true}]],resize_keyboard:true,one_time_keyboard:true}});
+      return sendMenu(chat, env);
+    }
     return showJoinPrompt(env, chat);
   }
   if (!isAdmin(uid, env) && !await isChannelMember(env, uid)) return showJoinPrompt(env, chat);
