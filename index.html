@@ -449,11 +449,23 @@
       $("status").textContent="در حال ثبت سفارش؛ لطفاً کمی صبر کن...";
       const result=await api("/api/orders",{method:"POST",body:JSON.stringify({productId:p.id})});
       $("status").textContent="";
-      openModal("✅","سفارش ثبت شد","شماره سفارش: #"+result.order.id+"\nمحصول: "+result.order.title+"\nمبلغ: "+money(result.order.price_toman)+" تومان\n\n"+result.payment_details+"\n\nپس از پرداخت، تصویر رسید را در گفت‌وگوی ربات ارسال کن.",[
-        {label:"بازگشت به ربات",primary:true,run:()=>{if(webApp)webApp.close();}},
+      openModal("✅","سفارش ثبت شد","شماره سفارش: #"+result.order.id+"\nمحصول: "+result.order.title+"\nمبلغ: "+money(result.order.price_toman)+" تومان\n\n"+result.payment_details+"\n\nپس از پرداخت، تصویر رسید را با دکمه بارگذاری رسید ارسال کن.",[
+        {label:"بارگذاری تصویر رسید",primary:true,run:()=>uploadReceipt(result.order.id)},
+        {label:"بازگشت به ربات",run:()=>{if(webApp)webApp.close();}},
         {label:"باشه"}
       ]);
     } catch(e) { $("status").textContent=e.message; if(e.needJoin||e.status===403) showGate("عضویت در کانال الزامی است",e.message); }
+  }
+  async function uploadReceipt(orderId) {
+    const picker=document.createElement("input");picker.type="file";picker.accept="image/*";
+    picker.onchange=async()=>{
+      const file=picker.files?.[0];if(!file)return;
+      if(file.size>5*1024*1024){openModal("⚠️","حجم تصویر زیاد است","حداکثر حجم رسید ۵ مگابایت است.",[{label:"باشه",primary:true}]);return;}
+      const form=new FormData();form.append("orderId",String(orderId));form.append("photo",file);
+      const headers={};if(initData)headers["X-Telegram-Init-Data"]=initData;const token=localStorage.getItem("ali_stars_session");if(token)headers.Authorization="Bearer "+token;
+      try{const response=await fetch(API+"/api/orders/receipt",{method:"POST",headers,body:form});let data={};try{data=await response.json()}catch{}if(!response.ok)throw new Error(data.error||"ارسال رسید ناموفق بود.");openModal("✅","رسید ارسال شد","تصویر رسید سفارش #"+orderId+" برای بررسی مدیر ارسال شد.",[{label:"متوجه شدم",primary:true}]);}
+      catch(e){openModal("⚠️","ارسال رسید ناموفق بود",e.message,[{label:"باشه",primary:true}]);}
+    };picker.click();
   }
   async function checkMembership() {
     if(!initData&&!localStorage.getItem("ali_stars_session")){loadProducts();return;}
