@@ -129,7 +129,7 @@ async function finishProduct(env, chat, adminId, photoFileId = null) {
 }
 
 
-const MINI_APP_URL = "https://seiedh51214-creator.github.io/Ali-stars/";
+const MINI_APP_URL = "https://ali-stars.pages.dev/";
 const REQUIRED_CHANNEL = "@stars_gift_iran";
 const CHANNEL_URL = "https://t.me/stars_gift_iran";
 
@@ -152,7 +152,9 @@ async function showJoinPrompt(env, chat) {
   });
 }
 function apiCors(request) {
-  const allowed = "https://seiedh51214-creator.github.io";
+  const origin = request.headers.get("Origin") || "";
+  const allowedOrigins = ["https://ali-stars.pages.dev", "https://seiedh51214-creator.github.io"];
+  const allowed = allowedOrigins.includes(origin) ? origin : "https://ali-stars.pages.dev";
   return {
     "Access-Control-Allow-Origin": allowed,
     "Access-Control-Allow-Methods": "GET, POST, PUT, DELETE, OPTIONS",
