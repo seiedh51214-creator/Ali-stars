@@ -1,4 +1,5 @@
 const money = n => Number(n || 0).toLocaleString("fa-IR");
+const parseNumeric = value => Number(String(value ?? "").replace(/[۰-۹]/g, d => "۰۱۲۳۴۵۶۷۸۹".indexOf(d)).replace(/[٠-٩]/g, d => "٠١٢٣٤٥٦٧٨٩".indexOf(d)).replace(/[٬,،\s]/g, ""));
 const isAdmin = (id, env) => String(id) === String(env.ADMIN_TELEGRAM_ID);
 
 async function tg(env, method, payload) {
@@ -110,14 +111,14 @@ async function handleMessage(m, env) {
       return msg(env, chat, next.type === "stars" ? "حالا تعداد Telegram Stars را فقط به‌صورت عدد بفرست. مثال: 100" : "قیمت محصول را به تومان و فقط به‌صورت عدد بفرست.");
     }
     if (session?.state === "product_stars" && m.text) {
-      const amount = Number(m.text.trim());
+      const amount = parseNumeric(m.text.trim());
       if (!Number.isSafeInteger(amount) || amount < 1 || amount > 10000000) return msg(env, chat, "تعداد استارز معتبر نیست. یک عدد صحیح مثبت بفرست.");
       const next = { ...session.data, stars_amount: amount };
       await setSession(env, id, "product_price", next);
       return msg(env, chat, "قیمت فروش این مقدار استارز را به تومان و فقط به‌صورت عدد بفرست. مثال: 250000");
     }
     if (session?.state === "product_price" && m.text) {
-      const price=Number(m.text.trim());
+      const price=parseNumeric(m.text.trim());
       if(!Number.isSafeInteger(price)||price<1||price>100000000000)return msg(env,chat,"قیمت معتبر نیست. مبلغ را به تومان و به‌صورت عدد صحیح بفرست.");
       const next={...session.data,price_toman:price};
       await setSession(env,id,"product_description",next);
@@ -140,9 +141,9 @@ async function handleMessage(m, env) {
       const pid=Number(session.data.product_id), value=m.text.trim();
       const p=await env.DB.prepare("SELECT id,type FROM products WHERE id=?").bind(pid).first();
       if(!p){await clearSession(env,id);return msg(env,chat,"محصول پیدا نشد یا حذف شده است.");}
-      if(session.state==="edit_price"){const n=Number(value);if(!Number.isSafeInteger(n)||n<1||n>100000000000)return msg(env,chat,"قیمت معتبر نیست؛ مبلغ را به تومان و فقط به‌صورت عدد بفرست.");await env.DB.prepare("UPDATE products SET price_toman=?,updated_at=datetime('now') WHERE id=?").bind(n,pid).run();}
+      if(session.state==="edit_price"){const n=parseNumeric(value);if(!Number.isSafeInteger(n)||n<1||n>100000000000)return msg(env,chat,"قیمت معتبر نیست؛ مبلغ را به تومان و فقط به‌صورت عدد بفرست.");await env.DB.prepare("UPDATE products SET price_toman=?,updated_at=datetime('now') WHERE id=?").bind(n,pid).run();}
       else if(session.state==="edit_title"){if(value.length<2||value.length>80)return msg(env,chat,"نام باید بین ۲ تا ۸۰ نویسه باشد.");await env.DB.prepare("UPDATE products SET title=?,updated_at=datetime('now') WHERE id=?").bind(value,pid).run();}
-      else if(session.state==="edit_stars"){const n=Number(value);if(!Number.isSafeInteger(n)||n<1||n>10000000)return msg(env,chat,"تعداد استارز معتبر نیست؛ یک عدد صحیح مثبت بفرست.");await env.DB.prepare("UPDATE products SET stars_amount=?,updated_at=datetime('now') WHERE id=? AND type='stars'").bind(n,pid).run();}
+      else if(session.state==="edit_stars"){const n=parseNumeric(value);if(!Number.isSafeInteger(n)||n<1||n>10000000)return msg(env,chat,"تعداد استارز معتبر نیست؛ یک عدد صحیح مثبت بفرست.");await env.DB.prepare("UPDATE products SET stars_amount=?,updated_at=datetime('now') WHERE id=? AND type='stars'").bind(n,pid).run();}
       else {const description=value==="/clear"?null:value;if(description&&description.length>500)return msg(env,chat,"توضیحات حداکثر ۵۰۰ نویسه باشد.");await env.DB.prepare("UPDATE products SET description=?,updated_at=datetime('now') WHERE id=?").bind(description,pid).run();}
       await clearSession(env,id);
       return msg(env,chat,"تغییرات محصول ذخیره شد. ✅",{inline_keyboard:[[ {text:"⚙️ مدیریت همین محصول",callback_data:`admin:product:${pid}`} ],[{text:"📋 فهرست محصولات",callback_data:"admin:products"}]]});
