@@ -79,6 +79,21 @@
 <div class="overlay" id="modal">
   <div class="dialog"><div class="dialog-icon" id="modalIcon">✨</div><h3 id="modalTitle">جزئیات محصول</h3><p id="modalText"></p><div class="dialog-actions" id="modalActions"></div></div>
 </div>
+
+<div class="overlay" id="accountPanel">
+  <div class="dialog dashboard-dialog">
+    <div class="panel-top"><div><span class="tag">MY ACCOUNT</span><h3>حساب کاربری</h3><p id="accountName">در حال دریافت اطلاعات...</p></div><div class="dash-actions"><button class="ghost small-btn" id="accountLogoutBtn">خروج از حساب</button><button class="ghost small-btn" data-close="accountPanel">بستن</button></div></div>
+    <div class="dash-stats" id="accountStats"></div><h4>سفارش‌های اخیر</h4><div id="accountOrders" class="dash-list"></div>
+  </div>
+</div>
+<div class="overlay" id="adminPanel">
+  <div class="dialog dashboard-dialog admin-dialog">
+    <div class="panel-top"><div><span class="tag">ALI STARS CONTROL</span><h3>پنل مدیریت</h3><p>مرکز کنترل فروشگاه</p></div><div class="dash-actions"><button class="gold-btn small-btn" id="addProductBtn">افزودن محصول</button><button class="ghost small-btn" id="broadcastBtn">ارسال اطلاعیه</button><button class="ghost small-btn" id="logoutBtn">خروج</button><button class="ghost small-btn" data-close="adminPanel">بستن</button></div></div>
+    <div class="dash-stats" id="adminStats"></div>
+    <div class="admin-tabs"><button class="tab active" data-admin-tab="orders">سفارش‌ها</button><button class="tab" data-admin-tab="products">محصولات</button><button class="tab" data-admin-tab="users">کاربران</button></div>
+    <div id="adminContent" class="dash-list"></div>
+  </div>
+</div>
 <script>
 (() => {
   const API = "https://ali-stars-bot.seiedh51214.workers.dev";
