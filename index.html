@@ -71,35 +71,174 @@
     @media(max-width:760px){.shell{width:calc(100% - 24px)}.hero{border-radius:23px;margin:17px auto 30px;padding:22px 18px}.hero-art{min-height:190px}.product-img{height:145px}.section-head h2{font-size:22px}.grid{gap:11px}}
     @media(max-width:420px){.shell{width:calc(100% - 20px)}.hero{padding:18px 14px}.hero-art{min-height:170px}.product-img{height:120px}.product-body{padding:11px}}
 
+
+    /* ALI STARS — complete visual system refresh */
+    @import url('https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;600;700;800;900&display=swap');
+    :root{
+      --bg:#08090d;--panel:#11141c;--panel2:#191d27;--gold:#e9bd67;--gold2:#ffe2a0;
+      --muted:#a4a8b4;--line:#ffffff16;--white:#f7f5ef;--green:#69d6a5;--red:#f08080;
+      --radius:22px;--shadow:0 24px 80px #0008;
+    }
+    html{scroll-padding-top:90px}
+    body{font-family:"Vazirmatn",Tahoma,Arial,sans-serif;background:
+      radial-gradient(ellipse at 50% -24%,#57401d55,transparent 46%),
+      radial-gradient(ellipse at 100% 58%,#25203a44,transparent 35%),var(--bg);
+      letter-spacing:0;line-height:1.75}
+    button,input{font-family:inherit}
+    button{transition:transform .18s ease,background .18s ease,border-color .18s ease,box-shadow .18s ease,opacity .18s ease}
+    button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid var(--gold2);outline-offset:3px}
+    button:disabled{opacity:.55;cursor:wait;transform:none!important}
+    .shell{width:min(1160px,calc(100% - 44px))}
+    header{height:78px;background:#090a0dec;border-bottom:1px solid #e8bd6725;backdrop-filter:blur(22px)}
+    .nav{gap:20px}
+    .brand{gap:13px;font-size:17px;letter-spacing:1.1px}
+    .brand-mark{width:46px;height:46px;border-radius:16px;font-size:25px;background:linear-gradient(145deg,#fff0c1 0%,#e5b95f 48%,#a56e27 100%);box-shadow:0 8px 26px #d5a74a38,inset 0 1px #fff9}
+    .brand small{font-family:Arial,sans-serif;font-size:9px;letter-spacing:1.8px;color:#b9a477}
+    .nav-actions{align-items:center;gap:10px}
+    .ghost,.gold-btn,.small-btn,.tab,.buy{font-family:inherit;font-weight:700;border-radius:13px}
+    .ghost{border:1px solid #ffffff20;background:#ffffff08;color:#eee9dd;padding:11px 17px}
+    .ghost:hover{border-color:#e8bd6780;background:#e8bd6712;transform:translateY(-1px)}
+    .gold-btn,.buy{background:linear-gradient(125deg,#ffedbd 0%,#e8bd67 52%,#bd8437 100%);color:#201707;border:1px solid #ffe6a5;font-weight:900;box-shadow:0 8px 26px #d9aa4a25,inset 0 1px #fff9}
+    .gold-btn{padding:12px 20px}
+    .gold-btn:hover,.buy:hover{transform:translateY(-2px);filter:brightness(1.07);box-shadow:0 13px 32px #d9aa4a38}
+    .hero{position:relative;isolation:isolate;grid-template-columns:1.08fr .92fr;gap:35px;margin:34px auto 55px;padding:clamp(28px,5vw,62px);min-height:400px;border:1px solid #dcb75b36;border-radius:32px;background:linear-gradient(118deg,#191b22f5 0%,#11141bf2 54%,#211b11e8 100%);box-shadow:var(--shadow),inset 0 1px #ffffff13;overflow:hidden}
+    .hero:before{content:"";position:absolute;z-index:-1;width:550px;height:550px;left:-210px;top:-320px;border-radius:50%;border:1px solid #e8bd671c;box-shadow:0 0 0 42px #e8bd6707,0 0 0 90px #e8bd6705}
+    .hero:after{content:"";position:absolute;z-index:-1;inset:auto 0 0;height:1px;background:linear-gradient(90deg,transparent,#e8bd6755,transparent)}
+    .eyebrow{font-size:12px;font-weight:700;padding:8px 14px;border:1px solid #e8bd6750;background:#e8bd670e;color:#ffe4a8}
+    h1{font-size:clamp(36px,5.4vw,62px);line-height:1.35;letter-spacing:-1.7px;margin:22px 0 14px;font-weight:900}
+    h1 span{background:linear-gradient(90deg,#fff0bf,#dcae55);background-clip:text;-webkit-background-clip:text;color:transparent}
+    .hero p{font-size:15px;line-height:2.2;color:#c5c6ce;max-width:570px}
+    .hero-actions{gap:12px}
+    .hero-actions button{min-height:48px;padding-inline:20px}
+    .hero-art{min-height:270px}
+    .orb{width:min(285px,70vw);background:radial-gradient(circle at 34% 26%,#fff5d5 0,#e8c16d 13%,#a16d2a 40%,#282016 68%,#101116 72%);border:1px solid #ffe9ad88;box-shadow:0 0 100px #d6a64a35,inset -15px -18px 30px #0008,0 28px 65px #0008}
+    .orb span{font-size:120px;color:#30200a;text-shadow:0 3px 0 #fff0b5,0 10px 24px #0009}
+    .trust-row{gap:9px;margin-top:25px}
+    .trust-row span{border:1px solid #ffffff14;background:#ffffff07;border-radius:12px;padding:9px 12px;color:#c5c5c9;font-size:11px}
+    #catalog{scroll-margin-top:100px;padding-bottom:24px}
+    .section-head{margin:0 0 22px;align-items:center}
+    .section-head h2{font-size:27px;font-weight:900;margin-bottom:4px;letter-spacing:-.4px}
+    .section-head p{font-size:13px;color:#a6a8b1}
+    #countLabel{white-space:nowrap}
+    .toolbar{padding:12px;margin-bottom:20px;border:1px solid #ffffff13;border-radius:18px;background:linear-gradient(135deg,#171a22d9,#101219e8);box-shadow:0 10px 32px #0002}
+    .tabs{gap:8px}
+    .tab{padding:10px 17px;border-radius:12px;background:#ffffff08;border:1px solid #ffffff14;color:#c5c6cd;font-size:12px}
+    .tab.active{background:linear-gradient(135deg,#e8bd6724,#e8bd670b);border-color:#e8bd6780;color:#ffe2a0;box-shadow:inset 0 1px #ffffff12}
+    .search{font-family:inherit;max-width:320px;min-height:43px;background:#090b10;border:1px solid #ffffff1a;border-radius:12px;font-size:12px;color:#fff;padding:11px 15px}
+    .search::placeholder{color:#777d8b}
+    .grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;margin-bottom:42px}
+    .product{border-radius:22px;border:1px solid #ffffff16;background:linear-gradient(150deg,#1b1e27,#101219 78%);box-shadow:0 13px 38px #0004;transition:transform .22s,border-color .22s,box-shadow .22s}
+    .product:hover{transform:translateY(-5px);border-color:#e8bd6780;box-shadow:0 24px 55px #0007}
+    .product-img{height:190px;background:radial-gradient(circle at 50% 30%,#554326,#171923 70%)}
+    .product-img img{transition:transform .5s}
+    .product:hover .product-img img{transform:scale(1.045)}
+    .product-body{padding:19px}
+    .tag{font-family:Arial,"Vazirmatn",sans-serif;font-size:9px;letter-spacing:.8px;font-weight:800;border-radius:7px;padding:6px 9px}
+    .product h3{font-size:16px;font-weight:800;margin:13px 0 6px}
+    .desc{font-size:12px;line-height:1.9;color:#aeb1bb;min-height:44px}
+    .product-foot{margin-top:17px;padding-top:14px;border-top:1px solid #ffffff12}
+    .price{font-size:16px;color:#ffe1a0}
+    .price small{font-size:10px;color:#9da1ad}
+    .buy{padding:10px 14px;font-size:11px;white-space:nowrap}
+    .empty{border:1px dashed #ffffff24;background:#ffffff04;border-radius:20px;padding:55px 20px;font-size:13px;line-height:2}
+    footer{margin-top:25px;padding:30px 0 38px;border-top:1px solid #ffffff12;background:linear-gradient(180deg,transparent,#12141b88);font-size:12px}
+    .footer-row{align-items:center;line-height:2.1}
+    .overlay{padding:20px;background:#030408d9;backdrop-filter:blur(14px)}
+    .dialog{width:min(460px,100%);border:1px solid #e8bd6740;border-radius:24px;padding:27px;background:linear-gradient(145deg,#1c202a,#101219);box-shadow:0 28px 100px #000c;text-align:center}
+    .dialog-icon{width:62px;height:62px;display:grid;place-items:center;margin:0 auto 15px;border-radius:19px;background:#e8bd6715;border:1px solid #e8bd6733;font-size:29px}
+    .dialog h3{font-size:21px;font-weight:900;line-height:1.6}
+    .dialog p{font-size:13px;line-height:2.15;color:#c1c3cc}
+    .dialog-actions{gap:10px}
+    .dialog-actions button{min-height:43px}
+    .dashboard-dialog{width:min(850px,100%);max-height:min(88vh,900px);padding:26px;text-align:right}
+    .admin-dialog{width:min(980px,100%)}
+    .panel-top{align-items:center;border-bottom:1px solid #ffffff12;padding-bottom:18px}
+    .panel-top h3{font-size:25px;font-weight:900;margin:9px 0 3px}
+    .panel-top p{font-size:12px}
+    .dash-stats{gap:12px;margin:20px 0 25px}
+    .dash-stat{border:1px solid #ffffff14;border-radius:17px;padding:17px;background:linear-gradient(145deg,#20242e,#141720)}
+    .dash-stat b{font-size:21px;color:#ffe1a0}
+    .dash-stat span{font-size:11px;line-height:1.8}
+    .dashboard-dialog h4{font-size:15px;font-weight:800;margin:23px 0 12px}
+    .dash-row{border:1px solid #ffffff12;border-radius:15px;padding:15px;background:#ffffff05}
+    .dash-row strong{font-size:13px;font-weight:800}
+    .dash-row small{font-size:11px;line-height:2;color:#aeb1bb}
+    .dash-actions{gap:7px}
+    .dash-actions button{border-radius:10px}
+    .admin-tabs{padding:5px;border:1px solid #ffffff12;background:#090b10;border-radius:15px}
+    .admin-tabs .tab{flex:1}
+    .status{font-size:12px;line-height:1.8;color:#d9bd82}
+    @media(max-width:760px){
+      .shell{width:calc(100% - 26px)}
+      header{height:70px}
+      .hero{grid-template-columns:1fr;margin:18px auto 36px;padding:24px 20px;gap:2px;border-radius:25px;min-height:unset}
+      .hero-art{grid-row:1;min-height:190px}.hero-copy{grid-row:2}
+      .orb{width:190px}.orb span{font-size:82px}
+      h1{font-size:clamp(34px,9vw,48px);margin:14px 0 10px}
+      .hero p{font-size:13px;line-height:2.1}
+      .trust-row{margin-top:18px}.trust-row span{font-size:10px}
+      .section-head h2{font-size:22px}
+      .grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:11px}
+      .product-img{height:145px}.product-body{padding:13px}
+      .product h3{font-size:13px;white-space:normal;min-height:42px}
+      .desc{font-size:11px;min-height:42px}
+      .product-foot{align-items:stretch;flex-direction:column;gap:11px}
+      .buy{width:100%;min-height:40px}
+      .toolbar{padding:9px}.search{max-width:none;min-width:100%;order:2}
+      .tabs{width:100%;display:grid;grid-template-columns:repeat(3,1fr)}
+      .tab{padding:9px 5px}
+      .dashboard-dialog{padding:17px}
+      .panel-top{align-items:flex-start;flex-direction:column}
+      .panel-top>div:last-child{width:100%;flex-wrap:wrap}
+      .dash-stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+      .dash-row{align-items:flex-start;flex-direction:column}
+      .dash-actions{width:100%}.dash-actions button{flex:1}
+    }
+    @media(max-width:420px){
+      .shell{width:calc(100% - 20px)}
+      .brand{font-size:14px;gap:9px}.brand-mark{width:39px;height:39px;border-radius:13px}
+      .brand small{font-size:8px;letter-spacing:1px}
+      .nav-actions{gap:6px}.nav-actions button{padding:9px 10px;font-size:10px}
+      .hero{padding:20px 15px}.hero-art{min-height:165px}
+      .hero-actions{display:grid;grid-template-columns:1fr 1fr}.hero-actions button{padding:10px 8px;font-size:11px}
+      .trust-row{gap:6px}.trust-row span{padding:7px 8px}
+      .grid{gap:9px}.product-img{height:118px}
+      .product-body{padding:10px}.product h3{font-size:12px}
+      .price{font-size:14px}.buy{font-size:10px}
+      .section-head{align-items:flex-start;flex-direction:column}
+      .dialog{padding:21px 17px}
+    }
+    @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation:none!important;transition:none!important}}
+
   </style>
 </head>
 <body>
 <header><div class="shell nav">
   <a class="brand" href="#"><span class="brand-mark">★</span><span>ALI STARS<small>TELEGRAM DIGITAL STORE</small></span></a>
-  <div class="nav-actions"><button class="ghost" id="accountBtn">حساب من</button><button class="ghost hidden" id="adminBtn">مدیریت</button><button class="gold-btn" id="openBotBtn">ورود به تلگرام</button></div>
+  <div class="nav-actions"><button class="ghost" id="accountBtn">حساب من</button><button class="ghost hidden" id="adminBtn">مدیریت</button><button class="gold-btn" id="openBotBtn">ورود / حساب کاربری</button></div>
 </div></header>
 <main class="shell">
   <section class="hero">
     <div class="hero-copy">
-      <div class="eyebrow">✦ فروشگاه رسمی ALI STARS</div>
+      <div class="eyebrow">✦ فروشگاه تخصصی استارز و گیفت تلگرام</div>
       <h1>دنیای تلگرام،<br><span>درخشان‌تر از همیشه.</span></h1>
-      <p>خرید Telegram Stars و Telegram Gifts با تجربه‌ای ساده، شفاف و سریع. محصولت را انتخاب کن و سفارش را از طریق ربات پیگیری کن.</p>
+      <p>استارز و گیفت‌های تلگرام را با جزئیات روشن و قیمت مشخص ببین. محصول دلخواهت را انتخاب کن و سفارش را در چند مرحله ساده ثبت و پیگیری کن.</p>
       <div class="hero-actions"><button class="gold-btn" id="browseBtn">مشاهده محصولات <span>←</span></button><button class="ghost" id="channelBtn">عضویت در کانال</button></div>
-      <div class="trust-row"><span>✦ قیمت‌گذاری شفاف</span><span>✦ ثبت سفارش در ربات</span><span>✦ تحویل توسط مدیر</span></div>
+      <div class="trust-row"><span>✦ قیمت مشخص پیش از سفارش</span><span>✦ پیگیری از طریق ربات</span><span>✦ بررسی سفارش توسط پشتیبانی</span></div>
     </div>
     <div class="hero-art"><div class="orb"><span>★</span></div><b class="spark s1">✦</b><b class="spark s2">✧</b><b class="spark s3">✦</b></div>
   </section>
   <section id="catalog">
-    <div class="section-head"><div><h2>محصولات فروشگاه</h2><p>بسته‌های استارز و گیفت‌های فعال</p></div><span class="eyebrow" id="countLabel">در حال بارگذاری</span></div>
+    <div class="section-head"><div><h2>محصولات منتخب</h2><p>بسته‌های فعال استارز و گیفت؛ جزئیات و قیمت را بررسی کن.</p></div><span class="eyebrow" id="countLabel">در حال بارگذاری</span></div>
     <div class="toolbar"><div class="tabs"><button class="tab active" data-filter="all">همه محصولات</button><button class="tab" data-filter="stars">⭐ استارز</button><button class="tab" data-filter="gift">🎁 گیفت</button></div><input id="search" class="search" placeholder="جست‌وجوی محصول..." aria-label="جست‌وجوی محصول"></div>
     <div class="status" id="status"></div>
-    <div class="grid" id="products"><div class="empty">در حال دریافت محصولات...</div></div>
+    <div class="grid" id="products"><div class="empty">در حال آماده‌سازی فروشگاه...</div></div>
   </section>
 </main>
-<footer><div class="shell footer-row"><span>© ALI STARS — فروشگاه Telegram Stars & Gifts</span><span>پشتیبانی و پیگیری سفارش از طریق ربات تلگرام</span></div></footer>
+<footer><div class="shell footer-row"><span>© ALI STARS — فروشگاه Telegram Stars & Gifts</span><span>برای ثبت و پیگیری سفارش، از ربات رسمی ALI STARS استفاده کن.</span></div></footer>
 
 <div class="overlay" id="gate">
-  <div class="dialog"><div class="dialog-icon">📢</div><h3 id="gateTitle">عضویت در کانال الزامی است</h3><p id="gateText">برای استفاده از فروشگاه، ابتدا در کانال @stars_gift_iran عضو شو و سپس عضویتت را بررسی کن.</p><div class="dialog-actions"><button class="gold-btn" id="joinBtn">عضویت در کانال</button><button class="ghost" id="checkBtn">بررسی عضویت</button></div></div>
+  <div class="dialog"><div class="dialog-icon">📢</div><h3 id="gateTitle">عضویت در کانال الزامی است</h3><p id="gateText">برای ادامه، ابتدا عضو کانال رسمی ALI STARS شو و سپس دکمهٔ بررسی عضویت را بزن.</p><div class="dialog-actions"><button class="gold-btn" id="joinBtn">عضویت در کانال</button><button class="ghost" id="checkBtn">بررسی عضویت</button></div></div>
 </div>
 <div class="overlay" id="modal">
   <div class="dialog"><div class="dialog-icon" id="modalIcon">✨</div><h3 id="modalTitle">جزئیات محصول</h3><p id="modalText"></p><div class="dialog-actions" id="modalActions"></div></div>
@@ -107,13 +246,13 @@
 
 <div class="overlay" id="accountPanel">
   <div class="dialog dashboard-dialog">
-    <div class="panel-top"><div><span class="tag">MY ACCOUNT</span><h3>حساب کاربری</h3><p id="accountName">در حال دریافت اطلاعات...</p></div><div class="dash-actions"><button class="ghost small-btn" id="accountLogoutBtn">خروج از حساب</button><button class="ghost small-btn" data-close="accountPanel">بستن</button></div></div>
+    <div class="panel-top"><div><span class="tag">MY ACCOUNT</span><h3>حساب کاربری</h3><p id="accountName">اطلاعات حساب در حال بارگذاری است...</p></div><div class="dash-actions"><button class="ghost small-btn" id="accountLogoutBtn">خروج از حساب</button><button class="ghost small-btn" data-close="accountPanel">بستن</button></div></div>
     <div class="dash-stats" id="accountStats"></div><h4>سفارش‌های اخیر</h4><div id="accountOrders" class="dash-list"></div>
   </div>
 </div>
 <div class="overlay" id="adminPanel">
   <div class="dialog dashboard-dialog admin-dialog">
-    <div class="panel-top"><div><span class="tag">ALI STARS CONTROL</span><h3>پنل مدیریت</h3><p>مرکز کنترل فروشگاه</p></div><div class="dash-actions"><button class="gold-btn small-btn" id="addProductBtn">افزودن محصول</button><button class="ghost small-btn" id="broadcastBtn">ارسال اطلاعیه</button><button class="ghost small-btn" id="logoutBtn">خروج</button><button class="ghost small-btn" data-close="adminPanel">بستن</button></div></div>
+    <div class="panel-top"><div><span class="tag">ALI STARS CONTROL</span><h3>پنل مدیریت</h3><p>مدیریت سفارش‌ها، محصولات و کاربران</p></div><div class="dash-actions"><button class="gold-btn small-btn" id="addProductBtn">افزودن محصول</button><button class="ghost small-btn" id="broadcastBtn">ارسال اطلاعیه</button><button class="ghost small-btn" id="logoutBtn">خروج</button><button class="ghost small-btn" data-close="adminPanel">بستن</button></div></div>
     <div class="dash-stats" id="adminStats"></div>
     <div class="admin-tabs"><button class="tab active" data-admin-tab="orders">سفارش‌ها</button><button class="tab" data-admin-tab="products">محصولات</button><button class="tab" data-admin-tab="users">کاربران</button></div>
     <div id="adminContent" class="dash-list"></div>
@@ -153,14 +292,14 @@
     const products=state.products.filter(p=>(state.filter==="all"||p.type===state.filter)&&(!q||(p.title+" "+p.description).toLocaleLowerCase().includes(q)));
     $("countLabel").textContent=money(products.length)+" محصول";
     const host=$("products");host.replaceChildren();
-    if(!products.length){const e=document.createElement("div");e.className="empty";e.textContent="محصولی برای نمایش پیدا نشد.";host.appendChild(e);return;}
+    if(!products.length){const e=document.createElement("div");e.className="empty";e.textContent="محصولی با این مشخصات پیدا نشد. عبارت جست‌وجو یا دسته‌بندی را تغییر بده.";host.appendChild(e);return;}
     products.forEach(p=>{
       const card=document.createElement("article");card.className="product";
       const image=document.createElement("div");image.className="product-img";
       if(p.photo_url){const img=document.createElement("img");img.src=p.photo_url;img.alt=p.title;img.loading="lazy";img.onerror=()=>{image.innerHTML='<span class="product-placeholder">'+(p.type==="stars"?"⭐":"🎁")+'</span>';};image.appendChild(img);}
       else {const ph=document.createElement("span");ph.className="product-placeholder";ph.textContent=p.type==="stars"?"⭐":"🎁";image.appendChild(ph);}
       const body=document.createElement("div");body.className="product-body";
-      body.innerHTML='<span class="tag">'+(p.type==="stars"?"TELEGRAM STARS":"TELEGRAM GIFT")+'</span><h3>'+esc(p.title)+'</h3><div class="desc">'+esc(p.description||"محصول منتخب ALI STARS")+'</div><div class="product-foot"><div class="price">'+money(p.price_toman)+' <small>تومان</small></div><button class="buy">مشاهده و سفارش</button></div>';
+      body.innerHTML='<span class="tag">'+(p.type==="stars"?"TELEGRAM STARS":"TELEGRAM GIFT")+'</span><h3>'+esc(p.title)+'</h3><div class="desc">'+esc(p.description||"انتخاب‌شده از فروشگاه ALI STARS")+'</div><div class="product-foot"><div class="price">'+money(p.price_toman)+' <small>تومان</small></div><button class="buy">مشاهده و سفارش</button></div>';
       body.querySelector("button").addEventListener("click",()=>productDetails(p));
       card.append(image,body);host.appendChild(card);
     });
@@ -175,7 +314,7 @@
   async function createOrder(p) {
     if(!initData&&!localStorage.getItem("ali_stars_session")){openModal("📱","ثبت سفارش در تلگرام","برای ثبت سفارش، این صفحه را از دکمهٔ فروشگاه داخل ربات تلگرام باز کن.",[{label:"متوجه شدم",primary:true}]);return;}
     try {
-      $("status").textContent="در حال ثبت سفارش...";
+      $("status").textContent="در حال ثبت سفارش؛ لطفاً کمی صبر کن...";
       const result=await api("/api/orders",{method:"POST",body:JSON.stringify({productId:p.id})});
       $("status").textContent="";
       openModal("✅","سفارش ثبت شد","شماره سفارش: #"+result.order.id+"\nمحصول: "+result.order.title+"\nمبلغ: "+money(result.order.price_toman)+" تومان\n\n"+result.payment_details+"\n\nپس از پرداخت، تصویر رسید را در گفت‌وگوی ربات ارسال کن.",[
