@@ -221,7 +221,7 @@ async function showProducts(chat, env, type) {
   }
   await sendSticker(env, chat, "catalog");
   const keyboard = products.slice(0, 90).map(p => [{
-    text: `${p.type === "stars" ? "⭐" : "🎁"} ${p.title} — ${money(p.price_toman)} تومان`,
+    text: `${p.type === "stars" ? "⭐" : "🎁"} ${p.title.slice(0, 24)} — ${money(p.price_toman)} تومان`,
     callback_data: `product:view:${p.id}`
   }]);
   keyboard.push([{ text: "↩️ بازگشت به فروشگاه", callback_data: "shop:home" }]);
