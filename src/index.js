@@ -222,6 +222,8 @@ async function miniAppUser(request, env) {
     }
   }
   if (!user) return { error: "نشست معتبر نیست. از طریق ربات تلگرام وارد شو.", status: 401 };
+  const blockedUser=await env.DB.prepare("SELECT is_blocked FROM users WHERE telegram_id=?").bind(String(user.id)).first();
+  if(blockedUser?.is_blocked && !isAdmin(user.id,env)) return { error: "دسترسی این حساب به فروشگاه غیرفعال شده است.", status: 403 };
   if (!await isChannelMember(env, user.id) && !isAdmin(user.id, env)) {
     return { error: "برای استفاده از فروشگاه ابتدا عضو کانال @stars_gift_iran شو.", status: 403, needJoin: true };
   }
@@ -422,6 +424,7 @@ async function handleMessage(m, env) {
     .bind(id, m.from.username || null, m.from.first_name || null).run();
 
   const t = (m.text || "").trim();
+  if(!isAdmin(id,env)){const blocked=await env.DB.prepare("SELECT is_blocked FROM users WHERE telegram_id=?").bind(id).first();if(blocked?.is_blocked)return msg(env,chat,"دسترسی این حساب به ربات و فروشگاه غیرفعال شده است.");}
   const loginMatch=t.match(/^\/start\s+web_([a-f0-9]{56})$/);
   if(loginMatch) {
     await ensureWebAuthTables(env);
