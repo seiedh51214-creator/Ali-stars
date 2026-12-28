@@ -198,6 +198,15 @@
     }catch(e){$("adminContent").textContent=e.message;}
   }
 \n  $("accountBtn").onclick=openAccount;$("adminBtn").onclick=()=>loadAdmin("orders");
+  $("logoutBtn").onclick=async()=>{try{await api("/api/login/logout",{method:"POST",body:"{}"});}catch{}localStorage.removeItem("ali_stars_session");location.reload();};
+  $("addProductBtn").onclick=async()=>{
+    const type=prompt("نوع محصول را وارد کن: stars یا gift","stars");if(!type)return;
+    const title=prompt("نام محصول:");if(!title)return;
+    const amount=type==="stars"?Number(prompt("تعداد استارز:","100")):null;
+    const price=Number(prompt("قیمت به تومان:"));if(!Number.isSafeInteger(price)||price<1)return alert("قیمت معتبر نیست.");
+    const description=prompt("توضیحات محصول (اختیاری):","")||"";
+    try{await api("/api/admin/products",{method:"POST",body:JSON.stringify({type,title,stars_amount:amount,price_toman:price,description})});loadAdmin("products");}catch(e){alert(e.message);}
+  };
   if(localStorage.getItem("ali_stars_session")){checkMembership();$("openBotBtn").textContent="حساب من";}\n  document.querySelectorAll("[data-close]").forEach(b=>b.onclick=()=>closePanel(b.dataset.close));\n  document.querySelectorAll("[data-admin-tab]").forEach(b=>b.onclick=()=>{document.querySelectorAll("[data-admin-tab]").forEach(x=>x.classList.remove("active"));b.classList.add("active");loadAdmin(b.dataset.adminTab);});\n  document.querySelectorAll(".toolbar .tab").forEach(b=>b.addEventListener("click",()=>{document.querySelectorAll(".toolbar .tab").forEach(x=>x.classList.remove("active"));b.classList.add("active");state.filter=b.dataset.filter;render();}));
   $("search").addEventListener("input",render);
   $("browseBtn").onclick=()=>$("catalog").scrollIntoView({behavior:"smooth"});
