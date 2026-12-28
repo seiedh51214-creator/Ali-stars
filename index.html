@@ -353,13 +353,13 @@
     if (!response.ok) { const e = new Error(data.error || "خطا در ارتباط با سرور"); e.status = response.status; e.needJoin = !!data.needJoin; throw e; }
     return data;
   }
-  function showGate(title, message) { $("gateTitle").textContent=title; $("gateText").textContent=message; $("gate").classList.add("show"); }
-  function hideGate() { $("gate").classList.remove("show"); }
+  function showGate(title, message) { $("gateTitle").textContent=title; $("gateText").textContent=message; $("gate")?.classList.add("show"); }
+  function hideGate() { $("gate")?.classList.remove("show"); }
   function openModal(icon,title,text,actions=[]) {
     $("modalIcon").textContent=icon; $("modalTitle").textContent=title; $("modalText").textContent=text;
     const host=$("modalActions"); host.replaceChildren();
-    actions.forEach(a=>{const b=document.createElement("button");b.className=a.primary?"gold-btn":"ghost";b.textContent=a.label;b.onclick=()=>{ $("modal").classList.remove("show"); a.run&&a.run(); };host.appendChild(b);});
-    $("modal").classList.add("show");
+    actions.forEach(a=>{const b=document.createElement("button");b.className=a.primary?"gold-btn":"ghost";b.textContent=a.label;b.onclick=()=>{ $("modal")?.classList.remove("show"); a.run&&a.run(); };host.appendChild(b);});
+    $("modal")?.classList.add("show");
   }
   function render() {
     const q=$("search").value.trim().toLocaleLowerCase();
@@ -472,7 +472,7 @@
     $("checkBtn").disabled=true;$("checkBtn").textContent="در حال بررسی...";
     try {
       const session=await api("/api/session");
-      state.user=session.user;state.member=true;hideGate();if(session.user.role==="admin")$("adminBtn").classList.remove("hidden");
+      state.user=session.user;state.member=true;hideGate();if(session.user.role==="admin")$("adminBtn")?.classList.remove("hidden");
       await loadProducts();
     } catch(e) {
       showGate(e.needJoin?"عضویت در کانال الزامی است":"ورود به فروشگاه",e.message);
@@ -514,8 +514,8 @@
       const session=await api("/api/session");
       state.user=session.user;state.member=true;
       $("openBotBtn").textContent="حساب من";
-      if(session.user.role==="admin")$("adminBtn").classList.remove("hidden");
-      $("accountPanel").classList.add("show");
+      if(session.user.role==="admin")$("adminBtn")?.classList.remove("hidden");
+      $("accountPanel")?.classList.add("show");
       const user=session.user;
       $("accountName").textContent=(user.first_name||"کاربر ALI STARS")+(user.username?" · @"+user.username:"")+" · شناسه: "+user.id;
       const d=await api("/api/orders");
@@ -525,13 +525,13 @@
       (d.orders||[]).forEach(o=>{const el=document.createElement("div");el.className="dash-row";el.innerHTML="<div><strong>سفارش #"+esc(o.id)+"</strong><small>"+esc(labels[o.status]||o.status)+"</small></div><b class='price'>"+money(o.total_toman)+" تومان</b>";host.appendChild(el);});
       if(!d.orders?.length)host.innerHTML='<div class="empty-dash">هنوز سفارشی ثبت نکرده‌ای.</div>';
     }catch(e){
-      $("accountPanel").classList.remove("show");
+      $("accountPanel")?.classList.remove("show");
       if(e.status===401||e.status===403){localStorage.removeItem("ali_stars_session");state.user=null;if(!initData){startWebsiteLogin();return;}}
       openModal("⚠️","ورود به حساب ناموفق بود",e.message,[{label:"تلاش دوباره",primary:true,run:openAccount},{label:"بستن"}]);
     }
   }
   async function loadAdmin(tab="orders"){
-    state.adminTab=tab;$("adminPanel").classList.add("show");$("adminContent").innerHTML='<div class="empty-dash">در حال دریافت اطلاعات...</div>';
+    state.adminTab=tab;$("adminPanel")?.classList.add("show");$("adminContent").innerHTML='<div class="empty-dash">در حال دریافت اطلاعات...</div>';
     try{
       const summary=await api("/api/admin/summary");const s=summary.stats;showStats($("adminStats"),[[money(s.orders),"کل سفارش‌ها"],[money(s.pending),"سفارش‌های نیازمند بررسی"],[money(s.products),"محصولات فعال"],[money(s.users),"کاربران"],[money(s.revenue),"فروش تأییدشده · تومان"]]);
       const data=await api(tab==="payment"?"/api/admin/payment-settings":"/api/admin/"+tab);const host=$("adminContent");host.replaceChildren();
@@ -597,7 +597,7 @@
       let attempts=0;const timer=setInterval(async()=>{
         attempts++;
         try{const status=await api("/api/login/status?challenge="+encodeURIComponent(result.challenge));
-          if(status.status==="verified"){clearInterval(timer);localStorage.setItem("ali_stars_session",status.session_token);state.user=status.user;state.member=true;hideGate();$("openBotBtn").textContent="حساب من";if(status.user.role==="admin")$("adminBtn").classList.remove("hidden");await loadProducts();openAccount();}
+          if(status.status==="verified"){clearInterval(timer);localStorage.setItem("ali_stars_session",status.session_token);state.user=status.user;state.member=true;hideGate();$("openBotBtn").textContent="حساب من";if(status.user.role==="admin")$("adminBtn")?.classList.remove("hidden");await loadProducts();openAccount();}
         }catch(e){if(attempts>240){clearInterval(timer);$("status").textContent=e.message;}}
         if(attempts>240)clearInterval(timer);
       },2500);
@@ -607,7 +607,7 @@
   $("openBotBtn").onclick=startWebsiteLogin;
   $("checkBtn").onclick=checkMembership;
   if(!initData&&!localStorage.getItem("ali_stars_session"))$("openBotBtn").textContent="ورود با تلگرام";
-  $("modal").addEventListener("click",e=>{if(e.target===$("modal"))$("modal").classList.remove("show");});
+  $("modal").addEventListener("click",e=>{if(e.target===$("modal"))$("modal")?.classList.remove("show");});
   if(!initData){loadProducts();}
   else checkMembership();
 })();
