@@ -285,7 +285,7 @@
   <a class="brand" href="#"><span class="brand-mark">★</span><span>ALI STARS<small>TELEGRAM DIGITAL STORE</small></span></a>
   <div class="nav-actions"><button class="ghost" id="accountBtn">حساب من</button><button class="ghost hidden" id="adminBtn">مدیریت</button><button class="gold-btn" id="openBotBtn">ورود / حساب کاربری</button></div>
 </div></header>
-<main class="shell">
+<main class="shell" id="mainContent">
   <section class="hero">
     <div class="hero-copy">
       <div class="eyebrow">✦ فروشگاه تخصصی استارز و گیفت تلگرام</div>
@@ -387,7 +387,7 @@
   }
   function renderProductPage(p) {
     state.currentProductId=Number(p.id);
-    $("main").classList.add("hidden");
+    $("mainContent").classList.add("hidden");
     const page=$("productPage");page.classList.remove("hidden");page.replaceChildren();
     const typeLabel=p.type==="stars"?"بستهٔ تلگرام استارز":"گیفت تلگرام";
     const icon=p.type==="stars"?"⭐":"🎁";
@@ -428,7 +428,7 @@
     showCatalogPage();
   }
   function showCatalogPage() {
-    state.currentProductId=null;$("productPage").classList.add("hidden");$("main").classList.remove("hidden");
+    state.currentProductId=null;$("productPage").classList.add("hidden");$("mainContent").classList.remove("hidden");
     document.title="ALI STARS | فروشگاه تلگرام";
   }
   function renderRoute() {
