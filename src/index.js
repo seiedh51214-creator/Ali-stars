@@ -513,6 +513,13 @@ async function handleMessage(m, env) {
 
   if (isAdmin(id, env)) {
     const session = await getSession(env, id);
+    if (session?.state === "payment_details" && m.text) {
+      const details=m.text.trim();
+      if(details!=="/clear"&&details.length>1200)return msg(env,chat,"اطلاعات پرداخت حداکثر ۱۲۰۰ نویسه باشد. دوباره بفرست.");
+      await env.DB.prepare("INSERT INTO bot_settings(setting_key,setting_value,updated_at) VALUES(?,?,datetime('now')) ON CONFLICT(setting_key) DO UPDATE SET setting_value=excluded.setting_value,updated_at=datetime('now')").bind("payment_details",details==="/clear"?"":details).run();
+      await clearSession(env,id);
+      return msg(env,chat,details==="/clear"?"اطلاعات پرداخت پاک شد.":"اطلاعات پرداخت ذخیره شد و در ربات و سایت نمایش داده می‌شود. ✅",{inline_keyboard:[[ {text:"⚙️ پنل مدیریت",callback_data:"admin:home"} ]]});
+    }
     if (session?.state === "emoji_upload") {
       const entity = (m.entities || []).find(e => e.type === "custom_emoji" && e.custom_emoji_id);
       if (!entity) return msg(env, chat, "ایموجی اختصاصی شناسایی نشد. یک پیام بفرست که داخل آن فقط یک Custom Emoji متحرک تلگرام باشد.");
@@ -629,6 +636,7 @@ async function adminHome(chat, env) {
     inline_keyboard: [
       [{ text: "➕ افزودن محصول", callback_data: "admin:add" }, { text: "📦 مدیریت محصولات", callback_data: "admin:products" }],
       [{ text: "🧾 سفارش‌ها", callback_data: "admin:orders" }, { text: "👥 کاربران", callback_data: "admin:users" }],
+      [{ text: "💳 تنظیم روش پرداخت و شماره کارت", callback_data: "admin:payment" }],
       [{ text: "✨ تنظیم ایموجی‌های اختصاصی متحرک", callback_data: "admin:emojis" }],
       [{ text: "🎞 تنظیم استیکرهای ارسالی", callback_data: "admin:stickers" }]
     ]
@@ -706,6 +714,12 @@ async function handleCallback(q, env) {
     const type = d.split(":")[2];
     await setSession(env, uid, "product_title", { type });
     return msg(env, chat, (type === "stars" ? "نام بسته استارز را بفرست. مثال: بسته ۱۰۰ استارز" : "نام گیفت را بفرست. مثال: گیفت گل رز")+"\nبرای لغو /cancel را بفرست.",{inline_keyboard:[[ {text:"✖️ لغو عملیات",callback_data:"admin:cancel"} ]]});
+  }
+  if (d === "admin:payment") {
+    if(!isAdmin(uid,env))return msg(env,chat,"دسترسی غیرمجاز.");
+    const current=await env.DB.prepare("SELECT setting_value FROM bot_settings WHERE setting_key=?").bind("payment_details").first();
+    await setSession(env,uid,"payment_details",{});
+    return msg(env,chat,"اطلاعات پرداخت را در یک پیام بفرست؛ مثلاً:\nروش پرداخت: کارت‌به‌کارت\nشماره کارت: ...\nبه نام: ...\n\nاین متن در صفحه سفارش سایت و پیام سفارش ربات نمایش داده می‌شود. برای پاک‌کردن اطلاعات فعلی /clear و برای لغو /cancel را بفرست.\n\nاطلاعات فعلی:\n"+(current?.setting_value||"ثبت نشده است."));
   }
   if (d === "admin:emojis") {
     if (!isAdmin(uid, env)) return msg(env, chat, "دسترسی غیرمجاز.");
