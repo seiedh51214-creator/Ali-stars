@@ -156,7 +156,7 @@ function apiCors(request) {
   return {
     "Access-Control-Allow-Origin": allowed,
     "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
-    "Access-Control-Allow-Headers": "Content-Type, X-Telegram-Init-Data",
+    "Access-Control-Allow-Headers": "Content-Type, X-Telegram-Init-Data, Authorization",
     "Access-Control-Max-Age": "86400",
     "Vary": "Origin"
   };
@@ -194,10 +194,34 @@ async function verifyMiniAppInitData(initData, env) {
     return null;
   }
 }
+async function ensureWebAuthTables(env) {
+  await env.DB.prepare("CREATE TABLE IF NOT EXISTS web_login_challenges(token TEXT PRIMARY KEY,status TEXT NOT NULL DEFAULT 'pending',telegram_id TEXT,session_hash TEXT,expires_at INTEGER NOT NULL,created_at TEXT DEFAULT (datetime('now')))").run();
+  await env.DB.prepare("CREATE TABLE IF NOT EXISTS web_sessions(token_hash TEXT PRIMARY KEY,telegram_id TEXT NOT NULL,expires_at INTEGER NOT NULL,created_at TEXT DEFAULT (datetime('now')))").run();
+}
+async function sha256(value) {
+  const bytes=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(value));
+  return [...new Uint8Array(bytes)].map(x=>x.toString(16).padStart(2,"0")).join("");
+}
+function randomToken() {
+  const bytes=crypto.getRandomValues(new Uint8Array(32));
+  return [...bytes].map(x=>x.toString(16).padStart(2,"0")).join("");
+}
 async function miniAppUser(request, env) {
   const initData = request.headers.get("X-Telegram-Init-Data") || "";
-  const user = await verifyMiniAppInitData(initData, env);
-  if (!user) return { error: "اعتبار نشست تلگرام معتبر نیست. فروشگاه را دوباره از داخل ربات باز کن.", status: 401 };
+  let user = await verifyMiniAppInitData(initData, env);
+  if (!user) {
+    const bearer=(request.headers.get("Authorization")||"").replace(/^Bearer\s+/i,"");
+    if (bearer && bearer.length===64) {
+      await ensureWebAuthTables(env);
+      const tokenHash=await sha256(bearer);
+      const session=await env.DB.prepare("SELECT telegram_id FROM web_sessions WHERE token_hash=? AND expires_at>?").bind(tokenHash,Math.floor(Date.now()/1000)).first();
+      if(session) {
+        const dbUser=await env.DB.prepare("SELECT telegram_id,username,first_name FROM users WHERE telegram_id=?").bind(String(session.telegram_id)).first();
+        if(dbUser) user={id:Number(dbUser.telegram_id),username:dbUser.username||"",first_name:dbUser.first_name||""};
+      }
+    }
+  }
+  if (!user) return { error: "نشست معتبر نیست. از طریق ربات تلگرام وارد شو.", status: 401 };
   if (!await isChannelMember(env, user.id) && !isAdmin(user.id, env)) {
     return { error: "برای استفاده از فروشگاه ابتدا عضو کانال @stars_gift_iran شو.", status: 403, needJoin: true };
   }
@@ -208,6 +232,31 @@ async function miniAppUser(request, env) {
 async function handleApi(request, env, url) {
   const path = url.pathname;
   if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: apiCors(request) });
+  if (path === "/api/login/start" && request.method === "POST") {
+    await ensureWebAuthTables(env);
+    const token=randomToken(), expires=Math.floor(Date.now()/1000)+600;
+    await env.DB.prepare("INSERT INTO web_login_challenges(token,status,expires_at) VALUES(?,'pending',?)").bind(token,expires).run();
+    const me=await tg(env,"getMe",{});
+    return apiJson(request,{ok:true,challenge:token,bot_url:"https://t.me/"+me.username+"?start=web_"+token,expires_in:600});
+  }
+  if (path === "/api/login/status" && request.method === "GET") {
+    await ensureWebAuthTables(env);
+    const token=url.searchParams.get("challenge")||"";
+    if(!/^[a-f0-9]{64}$/.test(token))return apiJson(request,{ok:false,error:"درخواست ورود معتبر نیست."},400);
+    const row=await env.DB.prepare("SELECT status,telegram_id,session_hash,expires_at FROM web_login_challenges WHERE token=?").bind(token).first();
+    if(!row||row.expires_at<Math.floor(Date.now()/1000))return apiJson(request,{ok:false,error:"مهلت ورود تمام شده است."},410);
+    if(row.status!=="verified")return apiJson(request,{ok:true,status:"pending"});
+    const raw=await env.DB.prepare("SELECT token_hash FROM web_sessions WHERE token_hash=? AND expires_at>?").bind(row.session_hash,Math.floor(Date.now()/1000)).first();
+    if(!raw)return apiJson(request,{ok:false,error:"نشست ورود منقضی شده است."},410);
+    const u=await env.DB.prepare("SELECT telegram_id,username,first_name FROM users WHERE telegram_id=?").bind(String(row.telegram_id)).first();
+    return apiJson(request,{ok:true,status:"verified",session_token:row.session_hash,user:{id:String(u.telegram_id),username:u.username||"",first_name:u.first_name||"",role:isAdmin(u.telegram_id,env)?"admin":"customer"}});
+  }
+  if (path === "/api/login/logout" && request.method === "POST") {
+    await ensureWebAuthTables(env);
+    const bearer=(request.headers.get("Authorization")||"").replace(/^Bearer\s+/i,"");
+    if(bearer.length===64)await env.DB.prepare("DELETE FROM web_sessions WHERE token_hash=?").bind(await sha256(bearer)).run();
+    return apiJson(request,{ok:true});
+  }
   if (path === "/api/products" && request.method === "GET") {
     const r = await env.DB.prepare("SELECT id,type,title,description,price_toman,stars_amount,photo_file_id FROM products WHERE active=1 ORDER BY sort_order,id").all();
     const products = (r.results || []).map(p => ({
@@ -279,6 +328,7 @@ async function handleApi(request, env, url) {
     }
     if (path === "/api/admin/products" && request.method === "DELETE") {
       const id=Number(url.searchParams.get("id"));if(!Number.isSafeInteger(id)||id<1)return apiJson(request,{ok:false,error:"شناسه محصول معتبر نیست."},400);
+      await env.DB.prepare("UPDATE order_items SET product_id=NULL WHERE product_id=?").bind(id).run();
       await env.DB.prepare("DELETE FROM products WHERE id=?").bind(id).run();
       return apiJson(request,{ok:true});
     }
@@ -340,6 +390,30 @@ async function handleMessage(m, env) {
     .bind(id, m.from.username || null, m.from.first_name || null).run();
 
   const t = (m.text || "").trim();
+  const loginMatch=t.match(/^\/start\s+web_([a-f0-9]{64})$/);
+  if(loginMatch) {
+    await ensureWebAuthTables(env);
+    const challenge=await env.DB.prepare("SELECT token FROM web_login_challenges WHERE token=? AND status='pending' AND expires_at>?").bind(loginMatch[1],Math.floor(Date.now()/1000)).first();
+    if(!challenge)return msg(env,chat,"لینک ورود معتبر نیست یا مهلت آن تمام شده است. دوباره از سایت درخواست ورود کن.");
+    await setSession(env,id,"web_login",{challenge:loginMatch[1]});
+    return tg(env,"sendMessage",{chat_id:chat,text:"برای تأیید ورود به سایت ALI STARS، دکمه زیر را بزن و شماره تلفن حساب تلگرامت را به اشتراک بگذار. فقط شماره‌ای پذیرفته می‌شود که متعلق به همین حساب تلگرام باشد.",reply_markup:{keyboard:[[{text:"📱 تأیید شماره و ورود به سایت",request_contact:true}]],resize_keyboard:true,one_time_keyboard:true}});
+  }
+  if(m.contact) {
+    const loginSession=await getSession(env,id);
+    if(loginSession?.state==="web_login") {
+      if(Number(m.contact.user_id)!==Number(m.from.id))return msg(env,chat,"این شماره متعلق به حساب تلگرامت نیست. لطفاً از دکمه اشتراک‌گذاری شماره خودت استفاده کن.");
+      if(!isAdmin(id,env)&&!await isChannelMember(env,id))return showJoinPrompt(env,chat);
+      await ensureWebAuthTables(env);
+      const challenge=loginSession.data.challenge;
+      const token=await env.DB.prepare("SELECT token FROM web_login_challenges WHERE token=? AND status='pending' AND expires_at>?").bind(challenge,Math.floor(Date.now()/1000)).first();
+      if(!token){await clearSession(env,id);return tg(env,"sendMessage",{chat_id:chat,text:"درخواست ورود منقضی شده است. دوباره از سایت اقدام کن.",reply_markup:{remove_keyboard:true}});}
+      const raw=randomToken(),hash=await sha256(raw),expires=Math.floor(Date.now()/1000)+2592000;
+      await env.DB.prepare("INSERT INTO web_sessions(token_hash,telegram_id,expires_at) VALUES(?,?,?)").bind(hash,id,expires).run();
+      await env.DB.prepare("UPDATE web_login_challenges SET status='verified',telegram_id=?,session_hash=? WHERE token=?").bind(id,hash,challenge).run();
+      await clearSession(env,id);
+      return tg(env,"sendMessage",{chat_id:chat,text:"شماره تلفن و حساب تلگرامت تأیید شد. حالا به سایت برگرد؛ ورود به‌صورت خودکار تکمیل می‌شود. ✅",reply_markup:{remove_keyboard:true}});
+    }
+  }
   if (!isAdmin(id, env) && !await isChannelMember(env, id)) return showJoinPrompt(env, chat);
   if (t === "/start" || t === "/menu") {
     if (isAdmin(id, env)) await clearSession(env, id);
