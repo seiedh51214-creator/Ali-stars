@@ -210,6 +210,45 @@
     }
     @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation:none!important;transition:none!important}}
 
+
+    /* Final art direction: editorial luxury, no oversized orb */
+    .hero{grid-template-columns:1.04fr .96fr;min-height:440px;background:linear-gradient(112deg,#121721 0%,#171923 48%,#251c16 100%);border-color:#d6b36a3d}
+    .hero-art{min-height:330px;position:relative;isolation:isolate;display:block}
+    .showcase-glow{position:absolute;width:74%;height:72%;left:13%;top:14%;background:radial-gradient(ellipse,#c99a4930,transparent 68%);filter:blur(16px);z-index:-1}
+    .showcase-card{position:absolute;display:flex;flex-direction:column;justify-content:flex-end;overflow:hidden;border:1px solid #f4d28b44;box-shadow:0 28px 55px #0008,inset 0 1px #fff2}
+    .stars-card{width:238px;height:292px;left:13%;top:7%;padding:22px;border-radius:26px;transform:rotate(-7deg);background:linear-gradient(155deg,#313747,#171b26 58%,#38291b)}
+    .stars-card:before{content:"";position:absolute;width:220px;height:220px;right:-90px;top:-85px;border:1px solid #f5d28b2e;border-radius:50%;box-shadow:0 0 0 25px #f5d28b08,0 0 0 50px #f5d28b06}
+    .stars-emblem{position:absolute;top:24px;left:50%;transform:translateX(-50%);width:116px;height:116px;display:grid;place-items:center;border-radius:34px;background:linear-gradient(145deg,#fff0bd,#e2ad4e 58%,#956027);color:#38240b;font-size:76px;text-shadow:0 3px 0 #fff7c8,0 12px 20px #0008;box-shadow:0 18px 34px #0007,inset 0 2px #fff9}
+    .stars-card small,.gift-card small{font:800 9px Arial,sans-serif;letter-spacing:2px;color:#d7c49e}
+    .stars-card strong{font:900 34px Arial,sans-serif;color:#fff0c8;line-height:1.2;margin-top:8px}.stars-card strong i{font-size:13px;font-style:normal;color:#d5b879;letter-spacing:2px}
+    .showcase-mini{font:700 8px Arial,sans-serif;letter-spacing:1.2px;color:#8f95a4;margin-top:8px}
+    .gift-card{width:164px;height:190px;right:4%;bottom:3%;padding:17px;border-radius:23px;transform:rotate(8deg);background:linear-gradient(145deg,#5b3e31,#2a1c1c 72%);z-index:2}
+    .gift-card:before{content:"";position:absolute;inset:0;background:linear-gradient(135deg,#fff2,transparent 42%);pointer-events:none}
+    .gift-ribbon{position:absolute;top:0;bottom:0;left:43%;width:18%;background:linear-gradient(90deg,#a87834,#f0ce82,#a87834);opacity:.85}
+    .gift-card:after{content:"";position:absolute;left:0;right:0;top:33%;height:17%;background:linear-gradient(#a87834,#f0ce82,#a87834);opacity:.85}
+    .showcase-icon{position:relative;z-index:1;font-size:51px;margin-bottom:auto;filter:drop-shadow(0 10px 12px #0008)}
+    .gift-card small,.gift-card strong{position:relative;z-index:1;text-shadow:0 2px 6px #000}
+    .gift-card strong{font-size:17px;color:#fff0d3;margin-top:4px}
+    .showcase-chip{position:absolute;z-index:3;border:1px solid #f4d28b44;border-radius:12px;background:#111722eF;color:#f5dba5;box-shadow:0 12px 30px #0006;font:800 9px Arial,sans-serif;letter-spacing:1.4px;padding:10px 13px}
+    .chip-top{right:1%;top:5%}.chip-bottom{left:2%;bottom:4%;font-size:15px;letter-spacing:0}.chip-bottom b{color:#eac16e}
+    .hero:before{display:none}
+    .gold-btn,.buy{background:linear-gradient(130deg,#ffe8b0,#dcae58 55%,#a97835);border:1px solid #ffe6ad;color:#241809;box-shadow:0 9px 22px #bd8c3d28}
+    .ghost{background:linear-gradient(145deg,#202632,#151a23);border-color:#ffffff20}
+    .ghost:hover{background:#292f3b;border-color:#d8b36c}
+    .tab{background:#171d28;border-color:#ffffff18}.tab.active{background:linear-gradient(130deg,#594323,#2e261b);border-color:#e4bd70;color:#ffe8b5}
+    .product{background:linear-gradient(155deg,#202633,#141923 72%);border-color:#ffffff19}
+    .product-img{background:linear-gradient(145deg,#33303a,#191e29);height:178px}
+    .product-placeholder{width:74px;height:74px;display:grid;place-items:center;border-radius:24px;background:linear-gradient(145deg,#f8dda0,#b47b35);color:#24190b;font-size:39px;box-shadow:0 15px 32px #0006}
+    .product .tag{background:#d9ad5b17;border-color:#d9ad5b45;color:#f2d18f}
+    .product-foot{border-color:#ffffff15}
+    .buy{border-radius:12px;min-height:42px}
+    .dashboard-dialog,.dialog{background:linear-gradient(145deg,#202633,#111620);border-color:#d6b36a55}
+    .dash-stat{background:linear-gradient(145deg,#262d3a,#171d27);border-color:#ffffff17}
+    .dash-row{background:#171e29;border-color:#ffffff16}
+    .small-btn{background:#222a36;border-color:#ffffff20}.small-btn:hover{border-color:#e0bb70;background:#3a3021}
+    @media(max-width:760px){.hero{grid-template-columns:1fr;min-height:unset}.hero-art{min-height:285px;grid-row:1}.hero-copy{grid-row:2}.stars-card{width:205px;height:250px;left:16%;top:8%}.stars-emblem{width:94px;height:94px;font-size:62px}.gift-card{width:140px;height:160px;right:3%;bottom:0}.chip-top{right:0;top:2%}.chip-bottom{left:0;bottom:0}}
+    @media(max-width:420px){.hero-art{min-height:250px}.stars-card{width:178px;height:225px;left:14%;padding:17px}.stars-emblem{width:82px;height:82px;font-size:54px}.stars-card strong{font-size:28px}.gift-card{width:120px;height:142px;padding:13px}.gift-card .showcase-icon{font-size:38px}.showcase-chip{font-size:8px;padding:8px}.chip-bottom{font-size:13px}}
+
   </style>
 </head>
 <body>
@@ -226,7 +265,12 @@
       <div class="hero-actions"><button class="gold-btn" id="browseBtn">مشاهده محصولات <span>←</span></button><button class="ghost" id="channelBtn">عضویت در کانال</button></div>
       <div class="trust-row"><span>✦ قیمت مشخص پیش از سفارش</span><span>✦ پیگیری از طریق ربات</span><span>✦ بررسی سفارش توسط پشتیبانی</span></div>
     </div>
-    <div class="hero-art"><div class="orb"><span>★</span></div><b class="spark s1">✦</b><b class="spark s2">✧</b><b class="spark s3">✦</b></div>
+    <div class="hero-art" aria-label="نمایش محصولات استارز و گیفت">
+      <div class="showcase-glow"></div>
+      <div class="showcase-card gift-card"><div class="gift-ribbon"></div><span class="showcase-icon">🎁</span><small>TELEGRAM GIFTS</small><strong>هدیه‌های خاص</strong></div>
+      <div class="showcase-card stars-card"><div class="stars-emblem">✦</div><small>TELEGRAM STARS</small><strong>50 <i>STARS</i></strong><span class="showcase-mini">DIGITAL • INSTANT ORDER</span></div>
+      <div class="showcase-chip chip-top">✧  PREMIUM STORE</div><div class="showcase-chip chip-bottom">100 <b>✦</b></div>
+    </div>
   </section>
   <section id="catalog">
     <div class="section-head"><div><h2>محصولات منتخب</h2><p>بسته‌های فعال استارز و گیفت؛ جزئیات و قیمت را بررسی کن.</p></div><span class="eyebrow" id="countLabel">در حال بارگذاری</span></div>
@@ -407,7 +451,8 @@
       host.querySelectorAll("[data-delete]").forEach(b=>b.onclick=async()=>{if(confirm("این محصول حذف شود؟")){await api("/api/admin/products?id="+b.dataset.delete,{method:"DELETE"});loadAdmin("products");}});
     }catch(e){$("adminContent").textContent=e.message;}
   }
-\n  $("accountBtn").onclick=openAccount;$("adminBtn").onclick=()=>loadAdmin("orders");
+
+  $("accountBtn").onclick=openAccount;$("adminBtn").onclick=()=>loadAdmin("orders");
   async function logoutAccount(){try{await api("/api/login/logout",{method:"POST",body:"{}"});}catch{}localStorage.removeItem("ali_stars_session");state.user=null;location.reload();}
   $("accountLogoutBtn").onclick=logoutAccount;
   $("switchAccountBtn").onclick=async()=>{await logoutAccount();};
@@ -421,7 +466,10 @@
     const description=prompt("توضیحات محصول (اختیاری):","")||"";
     try{await api("/api/admin/products",{method:"POST",body:JSON.stringify({type,title,stars_amount:amount,price_toman:price,description})});loadAdmin("products");}catch(e){alert(e.message);}
   };
-  if(localStorage.getItem("ali_stars_session")){checkMembership();$("openBotBtn").textContent="حساب من";}\n  document.querySelectorAll("[data-close]").forEach(b=>b.onclick=()=>closePanel(b.dataset.close));\n  document.querySelectorAll("[data-admin-tab]").forEach(b=>b.onclick=()=>{document.querySelectorAll("[data-admin-tab]").forEach(x=>x.classList.remove("active"));b.classList.add("active");loadAdmin(b.dataset.adminTab);});\n  document.querySelectorAll(".toolbar .tab").forEach(b=>b.addEventListener("click",()=>{document.querySelectorAll(".toolbar .tab").forEach(x=>x.classList.remove("active"));b.classList.add("active");state.filter=b.dataset.filter;render();}));
+  if(localStorage.getItem("ali_stars_session")){checkMembership();$("openBotBtn").textContent="حساب من";}
+  document.querySelectorAll("[data-close]").forEach(b=>b.onclick=()=>closePanel(b.dataset.close));
+  document.querySelectorAll("[data-admin-tab]").forEach(b=>b.onclick=()=>{document.querySelectorAll("[data-admin-tab]").forEach(x=>x.classList.remove("active"));b.classList.add("active");loadAdmin(b.dataset.adminTab);});
+  document.querySelectorAll(".toolbar .tab").forEach(b=>b.addEventListener("click",()=>{document.querySelectorAll(".toolbar .tab").forEach(x=>x.classList.remove("active"));b.classList.add("active");state.filter=b.dataset.filter;render();}));
   $("search").addEventListener("input",render);
   $("browseBtn").onclick=()=>$("catalog").scrollIntoView({behavior:"smooth"});
   $("ordersBtn") && ($("ordersBtn").onclick=loadOrders);
