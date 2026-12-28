@@ -78,6 +78,7 @@ async function handleMessage(m, env) {
 
   if (isAdmin(id, env)) {
     const session = await getSession(env, id);
+    if (m.text?.trim() === "/cancel") { await clearSession(env, id); return msg(env, chat, "عملیات لغو شد."); }
     if (session?.state === "sticker_upload" && m.sticker?.file_id) {
       await env.DB.prepare("INSERT INTO bot_settings(setting_key,setting_value,updated_at) VALUES(?,?,datetime('now')) ON CONFLICT(setting_key) DO UPDATE SET setting_value=excluded.setting_value,updated_at=datetime('now')")
         .bind("sticker_" + session.data.key, m.sticker.file_id).run();
