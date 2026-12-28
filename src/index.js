@@ -33,6 +33,7 @@ function emojiKeyForMessage(text) {
   if (/استارز|Stars/i.test(t)) return "stars";
   if (/گیفت|هدیه/i.test(t)) return "gifts";
   if (/سفارش|رسید|پرداخت|تحویل/i.test(t)) return "order";
+  if (/محصول موردنظرت|فهرست محصولات|محصولات فعال/i.test(t)) return "catalog";
   if (/محصول|کالا/i.test(t)) return "product";
   if (/مدیریت|پنل/i.test(t)) return "admin";
   if (/لغو|انصراف/i.test(t)) return "cancel";
