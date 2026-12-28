@@ -172,7 +172,7 @@
   $("openBotBtn").onclick=()=>{if(webApp)webApp.close();else showGate("ورود از تلگرام","برای ثبت سفارش، ربات ALI STARS را باز کن و از دکمهٔ فروشگاه استفاده کن.");};
   $("checkBtn").onclick=checkMembership;
   $("modal").addEventListener("click",e=>{if(e.target===$("modal"))$("modal").classList.remove("show");});
-  if(!initData){showGate("فروشگاه ALI STARS","برای خرید و ثبت سفارش، این فروشگاه را از داخل دکمهٔ فروشگاه در ربات تلگرام باز کن. عضویت در کانال @stars_gift_iran الزامی است.");}
+  if(!initData){loadProducts();}
   else checkMembership();
 })();
 </script>
