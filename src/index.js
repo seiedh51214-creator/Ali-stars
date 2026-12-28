@@ -112,12 +112,22 @@ async function handleMessage(m, env) {
       if (m.text?.trim() === "/cancel") { await clearSession(env, id); return msg(env, chat, "افزودن محصول لغو شد."); }
       return msg(env, chat, "لطفاً عکس محصول را ارسال کن یا برای ثبت بدون عکس /skip را بفرست. برای لغو /cancel.");
     }
-    if (session?.state === "edit_price" && m.text) {
-      const price = Number(m.text.trim()), pid = Number(session.data.product_id);
-      if (!Number.isSafeInteger(price) || price < 1 || price > 100000000000) return msg(env, chat, "قیمت معتبر نیست؛ مبلغ را به تومان و فقط به‌صورت عدد بفرست.");
-      await env.DB.prepare("UPDATE products SET price_toman=?,updated_at=datetime('now') WHERE id=?").bind(price, pid).run();
-      await clearSession(env, id);
-      return msg(env, chat, "قیمت محصول به‌روزرسانی شد. ✅", { inline_keyboard: [[{ text: "📋 بازگشت به محصولات", callback_data: "admin:products" }]] });
+    if (session && ["edit_price","edit_title","edit_stars","edit_description"].includes(session.state) && m.text) {
+      const pid=Number(session.data.product_id), value=m.text.trim();
+      const p=await env.DB.prepare("SELECT id,type FROM products WHERE id=?").bind(pid).first();
+      if(!p){await clearSession(env,id);return msg(env,chat,"محصول پیدا نشد یا حذف شده است.");}
+      if(session.state==="edit_price"){const n=Number(value);if(!Number.isSafeInteger(n)||n<1||n>100000000000)return msg(env,chat,"قیمت معتبر نیست؛ مبلغ را به تومان و فقط به‌صورت عدد بفرست.");await env.DB.prepare("UPDATE products SET price_toman=?,updated_at=datetime('now') WHERE id=?").bind(n,pid).run();}
+      else if(session.state==="edit_title"){if(value.length<2||value.length>80)return msg(env,chat,"نام باید بین ۲ تا ۸۰ نویسه باشد.");await env.DB.prepare("UPDATE products SET title=?,updated_at=datetime('now') WHERE id=?").bind(value,pid).run();}
+      else if(session.state==="edit_stars"){const n=Number(value);if(!Number.isSafeInteger(n)||n<1||n>10000000)return msg(env,chat,"تعداد استارز معتبر نیست؛ یک عدد صحیح مثبت بفرست.");await env.DB.prepare("UPDATE products SET stars_amount=?,updated_at=datetime('now') WHERE id=? AND type='stars'").bind(n,pid).run();}
+      else {const description=value==="/clear"?null:value;if(description&&description.length>500)return msg(env,chat,"توضیحات حداکثر ۵۰۰ نویسه باشد.");await env.DB.prepare("UPDATE products SET description=?,updated_at=datetime('now') WHERE id=?").bind(description,pid).run();}
+      await clearSession(env,id);
+      return msg(env,chat,"تغییرات محصول ذخیره شد. ✅",{inline_keyboard:[[ {text:"⚙️ مدیریت همین محصول",callback_data:`admin:product:${pid}`} ],[{text:"📋 فهرست محصولات",callback_data:"admin:products"}]]});
+    }
+    if(session?.state==="edit_photo"){
+      const pid=Number(session.data.product_id);
+      if(m.photo?.length){await env.DB.prepare("UPDATE products SET photo_file_id=?,updated_at=datetime('now') WHERE id=?").bind(m.photo[m.photo.length-1].file_id,pid).run();await clearSession(env,id);return msg(env,chat,"عکس محصول به‌روزرسانی شد. ✅",{inline_keyboard:[[ {text:"⚙️ مدیریت محصول",callback_data:`admin:product:${pid}`} ]]});}
+      if(m.text?.trim()==="/removephoto"){await env.DB.prepare("UPDATE products SET photo_file_id=NULL,updated_at=datetime('now') WHERE id=?").bind(pid).run();await clearSession(env,id);return msg(env,chat,"عکس محصول حذف شد. ✅",{inline_keyboard:[[ {text:"⚙️ مدیریت محصول",callback_data:`admin:product:${pid}`} ]]});}
+      return msg(env,chat,"عکس جدید را به‌صورت Photo بفرست یا برای حذف عکس /removephoto را ارسال کن. برای لغو /cancel.");
     }
     if (m.photo?.length) {
       const pending = await env.DB.prepare("SELECT o.id FROM orders o JOIN users u ON u.id=o.user_id WHERE u.telegram_id=? AND o.status='awaiting_payment' ORDER BY o.id DESC LIMIT 1").bind(id).first();
@@ -197,7 +207,9 @@ async function handleCallback(q, env) {
   await tg(env, "answerCallbackQuery", { callback_query_id: q.id });
   if (d === "shop:home") return sendMenu(chat, env);
   if (d === "shop:stars" || d === "shop:gift") return showProducts(chat, env, d.split(":")[1]);
-  if (d === "admin:home") { if (!isAdmin(uid, env)) return msg(env, chat, "دسترسی غیرمجاز."); return adminHome(chat, env); }
+  if(d.startsWith("admin:")&&!isAdmin(uid,env))return msg(env,chat,"دسترسی غیرمجاز.");
+  if(d==="admin:cancel"){await clearSession(env,uid);return adminHome(chat,env);}
+  if (d === "admin:home") { await clearSession(env,uid); return adminHome(chat, env); }
   if (d === "admin:add") {
     if (!isAdmin(uid, env)) return msg(env, chat, "دسترسی غیرمجاز.");
     await clearSession(env, uid);
@@ -207,7 +219,7 @@ async function handleCallback(q, env) {
     if (!isAdmin(uid, env)) return msg(env, chat, "دسترسی غیرمجاز.");
     const type = d.split(":")[2];
     await setSession(env, uid, "product_title", { type });
-    return msg(env, chat, type === "stars" ? "نام بسته استارز را بفرست. مثال: بسته ۱۰۰ استارز" : "نام گیفت را بفرست. مثال: گیفت گل رز");
+    return msg(env, chat, (type === "stars" ? "نام بسته استارز را بفرست. مثال: بسته ۱۰۰ استارز" : "نام گیفت را بفرست. مثال: گیفت گل رز")+"\nبرای لغو /cancel را بفرست.",{inline_keyboard:[[ {text:"✖️ لغو عملیات",callback_data:"admin:cancel"} ]]});
   }
   if (d === "admin:stickers") {
     if (!isAdmin(uid, env)) return msg(env, chat, "دسترسی غیرمجاز.");
@@ -230,13 +242,45 @@ async function handleCallback(q, env) {
   }
   if (d === "admin:products") {
     if (!isAdmin(uid, env)) return msg(env, chat, "دسترسی غیرمجاز.");
-    const r = await env.DB.prepare("SELECT id,type,title,price_toman,stars_amount,active FROM products ORDER BY id DESC LIMIT 30").all();
-    const rows = r.results || [];
-    await msg(env, chat, rows.map(p => `#${p.id} [${p.type === "stars" ? "استارز" : "گیفت"}] ${p.title}${p.stars_amount ? " (" + money(p.stars_amount) + " Stars)" : ""} — ${money(p.price_toman)} تومان — ${p.active ? "فعال" : "غیرفعال"}`).join("\n") || "محصولی ثبت نشده است.");
-    for (const p of rows) {
-      await msg(env, chat, `مدیریت محصول #${p.id}: ${p.title}`, { inline_keyboard: [[{ text: "✏️ تغییر قیمت", callback_data: `admin:editprice:${p.id}` }, { text: p.active ? "⏸ غیرفعال‌کردن" : "▶️ فعال‌کردن", callback_data: `admin:toggle:${p.id}` }]] });
-    }
+    const r=await env.DB.prepare("SELECT id,type,title,price_toman,stars_amount,active FROM products ORDER BY id DESC LIMIT 30").all();
+    const rows=r.results||[];
+    if(!rows.length)await msg(env,chat,"هنوز محصولی ثبت نشده است.");
+    for(const p of rows)await msg(env,chat,`#${p.id} | ${p.type==="stars"?"⭐ استارز":"🎁 گیفت"}\n${p.title}\n${p.stars_amount?"تعداد: "+money(p.stars_amount)+" Stars\n":""}قیمت: ${money(p.price_toman)} تومان\nوضعیت: ${p.active?"فعال":"غیرفعال"}`,{inline_keyboard:[[ {text:"⚙️ ویرایش و مدیریت",callback_data:`admin:product:${p.id}`} ],[{text:p.active?"⏸ غیرفعال‌کردن":"▶️ فعال‌کردن",callback_data:`admin:toggle:${p.id}`},{text:"🗑 حذف",callback_data:`admin:deleteask:${p.id}`} ]]});
     return msg(env, chat, "برای ثبت محصول جدید:", { inline_keyboard: [[{ text: "➕ افزودن محصول", callback_data: "admin:add" }], [{ text: "🏠 پنل مدیریت", callback_data: "admin:home" }]] });
+  }
+  if(d.startsWith("admin:product:")){
+    const pid=Number(d.split(":")[2]),p=await env.DB.prepare("SELECT * FROM products WHERE id=?").bind(pid).first();
+    if(!p)return msg(env,chat,"محصول پیدا نشد.");
+    return msg(env,chat,`مدیریت محصول #${pid}\n${p.title}\nقیمت: ${money(p.price_toman)} تومان`,{inline_keyboard:[
+      [{text:"✏️ تغییر نام",callback_data:`admin:field:title:${pid}`},{text:"💰 تغییر قیمت",callback_data:`admin:field:price:${pid}`}],
+      ...(p.type==="stars"?[[{text:"⭐ تغییر تعداد استارز",callback_data:`admin:field:stars:${pid}`}]]:[]),
+      [{text:"📝 تغییر توضیحات",callback_data:`admin:field:description:${pid}`}],
+      [{text:"🖼 تغییر یا حذف عکس",callback_data:`admin:field:photo:${pid}`}],
+      [{text:p.active?"⏸ غیرفعال‌کردن":"▶️ فعال‌کردن",callback_data:`admin:toggle:${pid}`},{text:"🗑 حذف محصول",callback_data:`admin:deleteask:${pid}`}],
+      [{text:"📋 بازگشت به فهرست",callback_data:"admin:products"}]
+    ]});
+  }
+  if(d.startsWith("admin:field:")){
+    const [, ,field,raw]=d.split(":"),pid=Number(raw),p=await env.DB.prepare("SELECT id,type FROM products WHERE id=?").bind(pid).first();
+    if(!p)return msg(env,chat,"محصول پیدا نشد.");
+    const states={title:"edit_title",price:"edit_price",stars:"edit_stars",description:"edit_description",photo:"edit_photo"};
+    if(!states[field]||(field==="stars"&&p.type!=="stars"))return msg(env,chat,"این گزینه معتبر نیست.");
+    await setSession(env,uid,states[field],{product_id:pid});
+    const prompts={title:"نام جدید محصول را بفرست.",price:"قیمت جدید را به تومان و فقط عددی بفرست.",stars:"تعداد جدید استارز را عددی بفرست.",description:"توضیحات جدید را بفرست؛ برای پاک‌کردن /clear را ارسال کن.",photo:"عکس جدید را به‌صورت Photo بفرست؛ برای حذف عکس /removephoto را ارسال کن."};
+    return msg(env,chat,prompts[field]+"\nبرای لغو /cancel را بفرست.",{inline_keyboard:[[ {text:"✖️ لغو عملیات",callback_data:"admin:cancel"} ]]});
+  }
+  if(d.startsWith("admin:deleteask:")){
+    const pid=Number(d.split(":")[2]),p=await env.DB.prepare("SELECT id,title FROM products WHERE id=?").bind(pid).first();
+    if(!p)return msg(env,chat,"محصول پیدا نشد.");
+    return msg(env,chat,`آیا از حذف محصول «${p.title}» مطمئنی؟ سوابق سفارش‌های قبلی حفظ می‌شوند.`,{inline_keyboard:[[ {text:"بله، حذف شود",callback_data:`admin:delete:${pid}`},{text:"نه، انصراف",callback_data:`admin:product:${pid}`} ]]});
+  }
+  if(d.startsWith("admin:delete:")){
+    const pid=Number(d.split(":")[2]),p=await env.DB.prepare("SELECT id,title FROM products WHERE id=?").bind(pid).first();
+    if(!p)return msg(env,chat,"این محصول قبلاً حذف شده است.");
+    await env.DB.prepare("UPDATE order_items SET product_id=NULL WHERE product_id=?").bind(pid).run();
+    await env.DB.prepare("DELETE FROM products WHERE id=?").bind(pid).run();
+    await env.DB.prepare("INSERT INTO admin_audit(action,target_type,target_id,details) VALUES('product_deleted','product',?,?)").bind(String(pid),p.title).run();
+    return msg(env,chat,`محصول «${p.title}» حذف شد. سوابق سفارش‌ها محفوظ ماندند. ✅`,{inline_keyboard:[[ {text:"📋 مدیریت محصولات",callback_data:"admin:products"} ],[{text:"🏠 پنل مدیریت",callback_data:"admin:home"}]]});
   }
   if (d.startsWith("admin:editprice:")) {
     if (!isAdmin(uid, env)) return msg(env, chat, "دسترسی غیرمجاز.");
@@ -246,11 +290,11 @@ async function handleCallback(q, env) {
     await setSession(env, uid, "edit_price", { product_id: pid });
     return msg(env, chat, `قیمت جدید محصول «${p.title}» را به تومان و فقط به‌صورت عدد بفرست. برای لغو /cancel`);
   }
-  if (d.startsWith("admin:toggle:")) {
-    if (!isAdmin(uid, env)) return msg(env, chat, "دسترسی غیرمجاز.");
-    const pid = Number(d.split(":")[2]);
-    await env.DB.prepare("UPDATE products SET active=CASE WHEN active=1 THEN 0 ELSE 1 END,updated_at=datetime('now') WHERE id=?").bind(pid).run();
-    return msg(env, chat, "وضعیت نمایش محصول تغییر کرد. ✅", { inline_keyboard: [[{ text: "📋 فهرست محصولات", callback_data: "admin:products" }]] });
+  if(d.startsWith("admin:toggle:")){
+    const pid=Number(d.split(":")[2]),p=await env.DB.prepare("SELECT id,title,active FROM products WHERE id=?").bind(pid).first();
+    if(!p)return msg(env,chat,"محصول پیدا نشد.");
+    await env.DB.prepare("UPDATE products SET active=?,updated_at=datetime('now') WHERE id=?").bind(p.active?0:1,pid).run();
+    return msg(env,chat,p.active?"محصول از فروشگاه مخفی شد.":"محصول دوباره در فروشگاه نمایش داده می‌شود.",{inline_keyboard:[[ {text:"⚙️ مدیریت محصول",callback_data:`admin:product:${pid}`} ],[{text:"📋 فهرست محصولات",callback_data:"admin:products"}]]});
   }
   if (d === "admin:users" || d === "admin:orders") {
     if (!isAdmin(uid, env)) return msg(env, chat, "دسترسی غیرمجاز.");
