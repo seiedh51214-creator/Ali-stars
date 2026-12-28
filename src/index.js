@@ -913,7 +913,8 @@ async function handleCallback(q, env) {
     const r = await env.DB.prepare("INSERT INTO orders(user_id,total_toman) VALUES(?,?)").bind(u.id, p.price_toman).run();
     const oid = r.meta.last_row_id;
     await env.DB.prepare("INSERT INTO order_items(order_id,product_id,product_title_snapshot,quantity,unit_price_toman) VALUES(?,?,?,?,?)").bind(oid, p.id, p.title, 1, p.price_toman).run();
-      return msg(env, chat, `سفارش #${oid} ثبت شد.\n${p.title}${p.stars_amount ? "\nتعداد: " + money(p.stars_amount) + " Stars" : ""}\nمبلغ: ${money(p.price_toman)} تومان\n\n${env.PAYMENT_DETAILS || "اطلاعات پرداخت هنوز توسط مدیر تنظیم نشده است."}\n\nپس از پرداخت، تصویر رسید را همین‌جا ارسال کن.`, { inline_keyboard: [[{ text: "📦 سفارش‌های من", callback_data: "orders:mine" }], [{ text: "✖️ لغو این سفارش", callback_data: `order:cancelask:${oid}` }], [{ text: "🏠 فروشگاه", callback_data: "shop:home" }]] });
+      const payment=await env.DB.prepare("SELECT setting_value FROM bot_settings WHERE setting_key=?").bind("payment_details").first();
+      return msg(env, chat, `سفارش #${oid} ثبت شد.\n${p.title}${p.stars_amount ? "\nتعداد: " + money(p.stars_amount) + " Stars" : ""}\nمبلغ: ${money(p.price_toman)} تومان\n\n${payment?.setting_value || env.PAYMENT_DETAILS || "اطلاعات پرداخت هنوز توسط مدیر تنظیم نشده است."}\n\nپس از پرداخت، تصویر رسید را همین‌جا ارسال کن.`, { inline_keyboard: [[{ text: "📦 سفارش‌های من", callback_data: "orders:mine" }], [{ text: "✖️ لغو این سفارش", callback_data: `order:cancelask:${oid}` }], [{ text: "🏠 فروشگاه", callback_data: "shop:home" }]] });
   }
   if (d === "orders:mine") {
     const r = await env.DB.prepare("SELECT id,status,total_toman FROM orders WHERE user_id=(SELECT id FROM users WHERE telegram_id=?) ORDER BY id DESC LIMIT 10").bind(uid).all();
