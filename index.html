@@ -246,7 +246,7 @@
 
 <div class="overlay" id="accountPanel">
   <div class="dialog dashboard-dialog">
-    <div class="panel-top"><div><span class="tag">MY ACCOUNT</span><h3>حساب کاربری</h3><p id="accountName">اطلاعات حساب در حال بارگذاری است...</p></div><div class="dash-actions"><button class="ghost small-btn" id="accountLogoutBtn">خروج از حساب</button><button class="ghost small-btn" data-close="accountPanel">بستن</button></div></div>
+    <div class="panel-top"><div><span class="tag">MY ACCOUNT</span><h3>حساب کاربری</h3><p id="accountName">اطلاعات حساب در حال بارگذاری است...</p></div><div class="dash-actions"><button class="ghost small-btn" id="switchAccountBtn">تغییر حساب</button><button class="ghost small-btn" id="accountLogoutBtn">خروج</button><button class="ghost small-btn" data-close="accountPanel">بستن</button></div></div>
     <div class="dash-stats" id="accountStats"></div><h4>سفارش‌های اخیر</h4><div id="accountOrders" class="dash-list"></div>
   </div>
 </div>
@@ -363,9 +363,27 @@
   function closePanel(id){$(id).classList.remove("show");}
   function showStats(host,items){host.replaceChildren();items.forEach(([n,l])=>{const el=document.createElement("div");el.className="dash-stat";el.innerHTML="<b>"+esc(n)+"</b><span>"+esc(l)+"</span>";host.appendChild(el);});}
   async function openAccount(){
-    if(!initData&&!localStorage.getItem("ali_stars_session")){openModal("🔐","ورود به حساب","برای دسترسی به حساب و سفارش‌ها، ابتدا ربات ALI STARS را باز کن و فروشگاه را از داخل آن اجرا کن.",[{label:"باشه",primary:true}]);return;}
-    $("accountPanel").classList.add("show");$("accountName").textContent=(state.user?.first_name||"کاربر ALI STARS")+(state.user?.username?" · @"+state.user.username:"");
-    try{const d=await api("/api/orders");showStats($("accountStats"),[[money((d.orders||[]).length),"تعداد سفارش‌ها"],[state.user?.role==="admin"?"مدیر":"مشتری","نوع حساب"]]);const host=$("accountOrders");host.replaceChildren();const labels={awaiting_payment:"در انتظار پرداخت",payment_submitted:"رسید ارسال شده",approved:"پرداخت تأیید شده",rejected:"پرداخت رد شده",fulfilled:"تحویل شده",cancelled:"لغو شده"};(d.orders||[]).forEach(o=>{const el=document.createElement("div");el.className="dash-row";el.innerHTML="<div><strong>سفارش #"+esc(o.id)+"</strong><small>"+esc(labels[o.status]||o.status)+"</small></div><b class='price'>"+money(o.total_toman)+" تومان</b>";host.appendChild(el);});if(!d.orders?.length)host.innerHTML='<div class="empty-dash">هنوز سفارشی ثبت نکرده‌ای.</div>';}catch(e){$("accountOrders").textContent=e.message;}
+    const saved=localStorage.getItem("ali_stars_session");
+    if(!initData&&!saved){startWebsiteLogin();return;}
+    try{
+      const session=await api("/api/session");
+      state.user=session.user;state.member=true;
+      $("openBotBtn").textContent="حساب من";
+      if(session.user.role==="admin")$("adminBtn").classList.remove("hidden");
+      $("accountPanel").classList.add("show");
+      const user=session.user;
+      $("accountName").textContent=(user.first_name||"کاربر ALI STARS")+(user.username?" · @"+user.username:"")+" · شناسه: "+user.id;
+      const d=await api("/api/orders");
+      showStats($("accountStats"),[[money((d.orders||[]).length),"تعداد سفارش‌ها"],[user.role==="admin"?"مدیر":"مشتری","نوع حساب"]]);
+      const host=$("accountOrders");host.replaceChildren();
+      const labels={awaiting_payment:"در انتظار پرداخت",payment_submitted:"رسید ارسال شده",approved:"پرداخت تأیید شده",rejected:"پرداخت رد شده",fulfilled:"تحویل شده",cancelled:"لغو شده"};
+      (d.orders||[]).forEach(o=>{const el=document.createElement("div");el.className="dash-row";el.innerHTML="<div><strong>سفارش #"+esc(o.id)+"</strong><small>"+esc(labels[o.status]||o.status)+"</small></div><b class='price'>"+money(o.total_toman)+" تومان</b>";host.appendChild(el);});
+      if(!d.orders?.length)host.innerHTML='<div class="empty-dash">هنوز سفارشی ثبت نکرده‌ای.</div>';
+    }catch(e){
+      $("accountPanel").classList.remove("show");
+      if(e.status===401||e.status===403){localStorage.removeItem("ali_stars_session");state.user=null;if(!initData){startWebsiteLogin();return;}}
+      openModal("⚠️","ورود به حساب ناموفق بود",e.message,[{label:"تلاش دوباره",primary:true,run:openAccount},{label:"بستن"}]);
+    }
   }
   async function loadAdmin(tab="orders"){
     state.adminTab=tab;$("adminPanel").classList.add("show");$("adminContent").innerHTML='<div class="empty-dash">در حال دریافت اطلاعات...</div>';
@@ -390,7 +408,9 @@
     }catch(e){$("adminContent").textContent=e.message;}
   }
 \n  $("accountBtn").onclick=openAccount;$("adminBtn").onclick=()=>loadAdmin("orders");
-  $("accountLogoutBtn").onclick=async()=>{try{await api("/api/login/logout",{method:"POST",body:"{}"});}catch{}localStorage.removeItem("ali_stars_session");location.reload();};
+  async function logoutAccount(){try{await api("/api/login/logout",{method:"POST",body:"{}"});}catch{}localStorage.removeItem("ali_stars_session");state.user=null;location.reload();}
+  $("accountLogoutBtn").onclick=logoutAccount;
+  $("switchAccountBtn").onclick=async()=>{await logoutAccount();};
   $("logoutBtn").onclick=async()=>{try{await api("/api/login/logout",{method:"POST",body:"{}"});}catch{}localStorage.removeItem("ali_stars_session");location.reload();};
   $("broadcastBtn").onclick=async()=>{const message=prompt("متن اطلاعیه برای کاربران ربات:");if(!message)return;if(!confirm("این پیام برای تمام کاربران فعال ربات ارسال شود؟"))return;try{const result=await api("/api/admin/broadcast",{method:"POST",body:JSON.stringify({message})});alert("ارسال انجام شد. موفق: "+result.sent+" · ناموفق: "+result.failed);}catch(e){alert(e.message);}};
   $("addProductBtn").onclick=async()=>{
