@@ -177,8 +177,9 @@ async function verifyMiniAppInitData(initData, env) {
     if (!Number.isFinite(authDate) || authDate > now + 60 || now - authDate > 86400) return null;
     const dataCheck = [...params.entries()].sort(([a],[b]) => a.localeCompare(b)).map(([k,v]) => k + "=" + v).join("\n");
     const enc = new TextEncoder();
-    const webAppKey = await crypto.subtle.importKey("raw", enc.encode("WebAppData"), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
-    const secret = await crypto.subtle.sign("HMAC", webAppKey, enc.encode(env.BOT_TOKEN));
+    // Telegram Mini Apps: secret_key = HMAC_SHA256(key=bot_token, data="WebAppData")
+    const botKey = await crypto.subtle.importKey("raw", enc.encode(env.BOT_TOKEN), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+    const secret = await crypto.subtle.sign("HMAC", botKey, enc.encode("WebAppData"));
     const signingKey = await crypto.subtle.importKey("raw", secret, { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
     const signature = new Uint8Array(await crypto.subtle.sign("HMAC", signingKey, enc.encode(dataCheck)));
     const actualHash = [...signature].map(b => b.toString(16).padStart(2, "0")).join("");
@@ -824,7 +825,18 @@ async function handleCallback(q, env) {
     const pid = Number(d.split(":")[2]);
     const p = await env.DB.prepare("SELECT * FROM products WHERE id=? AND active=1").bind(pid).first();
     if (!p) return msg(env, chat, "این محصول دیگر در دسترس نیست.");
-    const details = `${p.type === "stars" ? "⭐ بسته تلگرام استارز" : "🎁 تلگرام گیفت"}\\n\\nنام: ${p.title}\\n${p.stars_amount ? "تعداد: " + money(p.stars_amount) + " Stars\\n" : ""}قیمت: ${money(p.price_toman)} تومان\\n\\nتوضیحات: ${p.description || "برای این محصول توضیحی ثبت نشده است."}`;
+    const productName = String(p.title || "").replace(/[\r\n]+/g, " ").trim();
+    const productDescription = String(p.description || "برای این محصول توضیحی ثبت نشده است.").trim();
+    const detailLines = [
+      p.type === "stars" ? "⭐ بستهٔ تلگرام استارز" : "🎁 هدیهٔ تلگرام",
+      "",
+      "نام محصول: " + productName,
+      ...(p.type === "stars" && p.stars_amount ? ["تعداد استارز: " + money(p.stars_amount)] : []),
+      "قیمت: " + money(p.price_toman) + " تومان",
+      "",
+      "توضیحات: " + productDescription
+    ];
+    const details = detailLines.join("\n");
     const keyboard = { inline_keyboard: [[{ text: "🛒 سفارش این محصول", callback_data: `product:${p.id}` }], [{ text: "↩️ بازگشت به محصولات", callback_data: p.type === "stars" ? "shop:stars" : "shop:gift" }]] };
     if (p.photo_file_id) {
       const rich = await richText(env, details, "product");
