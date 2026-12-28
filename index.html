@@ -249,6 +249,35 @@
     @media(max-width:760px){.hero{grid-template-columns:1fr;min-height:unset}.hero-art{min-height:285px;grid-row:1}.hero-copy{grid-row:2}.stars-card{width:205px;height:250px;left:16%;top:8%}.stars-emblem{width:94px;height:94px;font-size:62px}.gift-card{width:140px;height:160px;right:3%;bottom:0}.chip-top{right:0;top:2%}.chip-bottom{left:0;bottom:0}}
     @media(max-width:420px){.hero-art{min-height:250px}.stars-card{width:178px;height:225px;left:14%;padding:17px}.stars-emblem{width:82px;height:82px;font-size:54px}.stars-card strong{font-size:28px}.gift-card{width:120px;height:142px;padding:13px}.gift-card .showcase-icon{font-size:38px}.showcase-chip{font-size:8px;padding:8px}.chip-bottom{font-size:13px}}
 
+
+    /* Dedicated product detail pages */
+    .product-page{padding:28px 0 56px;min-height:62vh}
+    .product-page.hidden{display:none!important}
+    .detail-back{display:inline-flex;align-items:center;gap:9px;margin:0 0 18px;padding:10px 15px;border:1px solid #ffffff20;border-radius:12px;background:#ffffff08;color:#eee9dd;font:700 12px inherit}
+    .detail-crumb{display:flex;align-items:center;gap:8px;color:#969baa;font-size:11px;margin:0 0 16px}
+    .detail-layout{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr);gap:22px;align-items:start}
+    .detail-gallery,.detail-summary{border:1px solid #ffffff18;border-radius:25px;background:linear-gradient(145deg,#202633,#111620);box-shadow:0 20px 55px #0005;overflow:hidden}
+    .detail-gallery{padding:12px}
+    .detail-main-image{width:100%;aspect-ratio:1/1;display:grid;place-items:center;overflow:hidden;border-radius:17px;background:radial-gradient(circle at 50% 35%,#554326,#171923 72%)}
+    .detail-main-image img{width:100%;height:100%;object-fit:contain;display:block}
+    .detail-main-image .product-placeholder{width:100px;height:100px;font-size:54px}
+    .detail-gallery-note{padding:12px 8px 3px;color:#9da3b0;font-size:11px;line-height:1.9}
+    .detail-summary{padding:clamp(20px,3vw,32px)}
+    .detail-summary h1{font-size:clamp(25px,3vw,35px);line-height:1.55;margin:14px 0 8px;letter-spacing:0;color:#fff4dc;overflow-wrap:anywhere}
+    .detail-subtitle{color:#aeb3c0;font-size:13px;line-height:2;margin:0 0 22px;white-space:pre-line;overflow-wrap:anywhere}
+    .detail-price-box{padding:17px 18px;margin:20px 0;border:1px solid #e8bd6740;border-radius:17px;background:linear-gradient(120deg,#e8bd6718,#ffffff05)}
+    .detail-price-label{display:block;color:#aeb3c0;font-size:11px;margin-bottom:5px}
+    .detail-price{font-size:25px;font-weight:900;color:#ffe1a0;line-height:1.7}
+    .detail-price small{font-size:12px;color:#b9ad91;font-weight:600}
+    .detail-specs{display:grid;gap:10px;margin:18px 0}
+    .detail-spec{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 14px;border:1px solid #ffffff12;border-radius:13px;background:#ffffff06;font-size:12px}
+    .detail-spec span{color:#9fa5b2}.detail-spec strong{color:#f3e7cf;text-align:left}
+    .detail-description{padding-top:17px;border-top:1px solid #ffffff14;color:#c5c8d0;font-size:13px;line-height:2.2;white-space:pre-line;overflow-wrap:anywhere}
+    .detail-actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:22px}
+    .detail-actions button{min-height:48px}
+    .detail-order-note{font-size:10px;color:#9298a6;line-height:1.9;margin:13px 0 0}
+    @media(max-width:760px){.product-page{padding:17px 0 36px}.detail-layout{grid-template-columns:1fr;gap:13px}.detail-gallery{padding:9px}.detail-main-image{aspect-ratio:1.08/1}.detail-summary{padding:20px}.detail-summary h1{font-size:25px}.detail-price{font-size:23px}}
+    @media(max-width:390px){.detail-actions{grid-template-columns:1fr}.detail-spec{align-items:flex-start}}
   </style>
 </head>
 <body>
@@ -279,6 +308,7 @@
     <div class="grid" id="products"><div class="empty">در حال آماده‌سازی فروشگاه...</div></div>
   </section>
 </main>
+<section class="shell product-page hidden" id="productPage" aria-live="polite"></section>
 <footer><div class="shell footer-row"><span>© ALI STARS — فروشگاه Telegram Stars & Gifts</span><span>برای ثبت و پیگیری سفارش، از ربات رسمی ALI STARS استفاده کن.</span></div></footer>
 
 <div class="overlay" id="gate">
@@ -343,17 +373,70 @@
       if(p.photo_url){const img=document.createElement("img");img.src=p.photo_url;img.alt=p.title;img.loading="lazy";img.onerror=()=>{image.innerHTML='<span class="product-placeholder">'+(p.type==="stars"?"⭐":"🎁")+'</span>';};image.appendChild(img);}
       else {const ph=document.createElement("span");ph.className="product-placeholder";ph.textContent=p.type==="stars"?"⭐":"🎁";image.appendChild(ph);}
       const body=document.createElement("div");body.className="product-body";
-      body.innerHTML='<span class="tag">'+(p.type==="stars"?"TELEGRAM STARS":"TELEGRAM GIFT")+'</span><h3>'+esc(p.title)+'</h3><div class="desc">'+esc(p.description||"انتخاب‌شده از فروشگاه ALI STARS")+'</div><div class="product-foot"><div class="price">'+money(p.price_toman)+' <small>تومان</small></div><button class="buy">مشاهده و سفارش</button></div>';
+      body.innerHTML='<span class="tag">'+(p.type==="stars"?"TELEGRAM STARS":"TELEGRAM GIFT")+'</span><h3>'+esc(p.title)+'</h3><div class="desc">'+esc(p.description||"انتخاب‌شده از فروشگاه ALI STARS")+'</div><div class="product-foot"><div class="price">'+money(p.price_toman)+' <small>تومان</small></div><button class="buy" type="button">مشاهده جزئیات</button></div>';
       body.querySelector("button").addEventListener("click",()=>productDetails(p));
+      card.addEventListener("click",e=>{if(e.target.closest("button"))return;productDetails(p);});
       card.append(image,body);host.appendChild(card);
     });
   }
   function productDetails(p) {
-    const extra=p.type==="stars"&&p.stars_amount?"\nتعداد: "+money(p.stars_amount)+" استارز":"";
-    openModal(p.type==="stars"?"⭐":"🎁",p.title,"نوع: "+(p.type==="stars"?"Telegram Stars":"Telegram Gift")+extra+"\nقیمت: "+money(p.price_toman)+" تومان\n\n"+(p.description||"توضیحی ثبت نشده است."),[
-      {label:"ثبت سفارش",primary:true,run:()=>createOrder(p)},
-      {label:"بستن",run:()=>{}}
-    ]);
+    if(!p)return;
+    const productId=Number(p.id);
+    if(Number.isSafeInteger(productId)&&productId>0&&location.hash!=="#product-"+productId)history.pushState({productId},"","#product-"+productId);
+    renderProductPage(p);
+  }
+  function renderProductPage(p) {
+    state.currentProductId=Number(p.id);
+    $("main").classList.add("hidden");
+    const page=$("productPage");page.classList.remove("hidden");page.replaceChildren();
+    const typeLabel=p.type==="stars"?"بستهٔ تلگرام استارز":"گیفت تلگرام";
+    const icon=p.type==="stars"?"⭐":"🎁";
+    const back=document.createElement("button");back.className="detail-back";back.type="button";back.textContent="→ بازگشت به فروشگاه";back.onclick=backToCatalog;
+    const crumb=document.createElement("div");crumb.className="detail-crumb";crumb.textContent="فروشگاه  /  "+typeLabel+"  /  "+String(p.title||"محصول");
+    const layout=document.createElement("div");layout.className="detail-layout";
+    const gallery=document.createElement("div");gallery.className="detail-gallery";
+    const imageBox=document.createElement("div");imageBox.className="detail-main-image";
+    if(p.photo_url){const img=document.createElement("img");img.src=p.photo_url;img.alt=String(p.title||"تصویر محصول");img.loading="eager";img.onerror=()=>{imageBox.replaceChildren();const ph=document.createElement("span");ph.className="product-placeholder";ph.textContent=icon;imageBox.appendChild(ph);};imageBox.appendChild(img);}
+    else{const ph=document.createElement("span");ph.className="product-placeholder";ph.textContent=icon;imageBox.appendChild(ph);}
+    const galleryNote=document.createElement("div");galleryNote.className="detail-gallery-note";galleryNote.textContent="تصویر و مشخصات این محصول از اطلاعات ثبت‌شده در فروشگاه نمایش داده می‌شود.";
+    gallery.append(imageBox,galleryNote);
+    const summary=document.createElement("article");summary.className="detail-summary";
+    const tag=document.createElement("span");tag.className="tag";tag.textContent=p.type==="stars"?"TELEGRAM STARS":"TELEGRAM GIFT";
+    const title=document.createElement("h1");title.textContent=String(p.title||"محصول تلگرام");
+    const subtitle=document.createElement("p");subtitle.className="detail-subtitle";subtitle.textContent=p.type==="stars"?"بستهٔ استارز تلگرام؛ تعداد و قیمت را پیش از ثبت سفارش بررسی کن.":"هدیهٔ تلگرام؛ مشخصات و قیمت این گیفت را پیش از ثبت سفارش بررسی کن.";
+    const priceBox=document.createElement("div");priceBox.className="detail-price-box";
+    const priceLabel=document.createElement("span");priceLabel.className="detail-price-label";priceLabel.textContent="قیمت محصول";
+    const price=document.createElement("div");price.className="detail-price";price.textContent=money(p.price_toman)+" ";
+    const toman=document.createElement("small");toman.textContent="تومان";price.appendChild(toman);priceBox.append(priceLabel,price);
+    const specs=document.createElement("div");specs.className="detail-specs";
+    const addSpec=(label,value)=>{const row=document.createElement("div");row.className="detail-spec";const a=document.createElement("span");a.textContent=label;const b=document.createElement("strong");b.textContent=value;row.append(a,b);specs.appendChild(row);};
+    addSpec("دسته‌بندی",typeLabel);
+    if(p.type==="stars"&&p.stars_amount)addSpec("تعداد استارز",money(p.stars_amount)+" ⭐");
+    addSpec("شناسه محصول","#"+String(p.id));
+    const desc=document.createElement("div");desc.className="detail-description";desc.textContent=String(p.description||"توضیحات تکمیلی برای این محصول ثبت نشده است.");
+    const actions=document.createElement("div");actions.className="detail-actions";
+    const order=document.createElement("button");order.className="gold-btn";order.type="button";order.textContent="ثبت سفارش";order.onclick=()=>createOrder(p);
+    const back2=document.createElement("button");back2.className="ghost";back2.type="button";back2.textContent="ادامهٔ مشاهده محصولات";back2.onclick=backToCatalog;actions.append(order,back2);
+    const note=document.createElement("p");note.className="detail-order-note";note.textContent="برای ثبت سفارش، ابتدا از طریق تلگرام وارد حساب کاربری شو. جزئیات نهایی سفارش در مرحلهٔ بعد نمایش داده می‌شود.";
+    summary.append(tag,title,subtitle,priceBox,specs,desc,actions,note);
+    layout.append(gallery,summary);page.append(back,crumb,layout);
+    document.title=String(p.title||"محصول")+" | ALI STARS";
+    window.scrollTo({top:0,behavior:"smooth"});
+  }
+  function backToCatalog() {
+    if(location.hash.startsWith("#product-"))history.replaceState(null,"",location.pathname+location.search);
+    showCatalogPage();
+  }
+  function showCatalogPage() {
+    state.currentProductId=null;$("productPage").classList.add("hidden");$("main").classList.remove("hidden");
+    document.title="ALI STARS | فروشگاه تلگرام";
+  }
+  function renderRoute() {
+    const match=location.hash.match(/^#product-(\d+)$/);
+    if(!match){showCatalogPage();return;}
+    const product=state.products.find(p=>Number(p.id)===Number(match[1]));
+    if(product)renderProductPage(product);
+    else showCatalogPage();
   }
   async function createOrder(p) {
     if(!initData&&!localStorage.getItem("ali_stars_session")){openModal("📱","ثبت سفارش در تلگرام","برای ثبت سفارش، این صفحه را از دکمهٔ فروشگاه داخل ربات تلگرام باز کن.",[{label:"متوجه شدم",primary:true}]);return;}
@@ -387,6 +470,7 @@
       if(!data || !Array.isArray(data.products)) throw new Error("پاسخ فهرست محصولات از سرور معتبر نیست.");
       state.products=data.products;render();
       status.textContent=state.products.length?"":"هنوز محصول فعالی در فروشگاه ثبت نشده است.";
+      renderRoute();
     } catch(e) {
       state.products=[];render();status.replaceChildren();
       const message=document.createElement("span");message.textContent="دریافت بسته‌ها ناموفق بود: "+e.message;
@@ -471,6 +555,8 @@
   document.querySelectorAll("[data-admin-tab]").forEach(b=>b.onclick=()=>{document.querySelectorAll("[data-admin-tab]").forEach(x=>x.classList.remove("active"));b.classList.add("active");loadAdmin(b.dataset.adminTab);});
   document.querySelectorAll(".toolbar .tab").forEach(b=>b.addEventListener("click",()=>{document.querySelectorAll(".toolbar .tab").forEach(x=>x.classList.remove("active"));b.classList.add("active");state.filter=b.dataset.filter;render();}));
   $("search").addEventListener("input",render);
+  window.addEventListener("popstate",renderRoute);
+  window.addEventListener("hashchange",renderRoute);
   $("browseBtn").onclick=()=>$("catalog").scrollIntoView({behavior:"smooth"});
   $("ordersBtn") && ($("ordersBtn").onclick=loadOrders);
   $("channelBtn").onclick=$("joinBtn").onclick=()=>{if(webApp)webApp.openTelegramLink(CHANNEL);else window.open(CHANNEL,"_blank","noopener");};
