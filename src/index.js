@@ -12,13 +12,72 @@ async function tg(env, method, payload) {
   if (!j.ok) throw new Error(j.description || "Telegram API error");
   return j.result;
 }
+async function emojiId(env, key) {
+  const row = await env.DB.prepare("SELECT setting_value FROM bot_settings WHERE setting_key=?").bind("emoji_" + key).first();
+  return row?.setting_value || null;
+}
+function emojiKeyForButton(data) {
+  if (!data) return "button";
+  if (data === "shop:stars") return "stars";
+  if (data === "shop:gift") return "gifts";
+  if (data.startsWith("product:view:")) return "product";
+  if (data.startsWith("product:")) return "order";
+  if (data.startsWith("orders:")) return "order";
+  if (data.startsWith("pay:")) return "success";
+  if (data.includes("cancel") || data === "ui:cancel") return "cancel";
+  if (data.startsWith("admin:")) return "admin";
+  return "button";
+}
+function emojiKeyForMessage(text) {
+  const t = String(text || "");
+  if (/استارز|Stars/i.test(t)) return "stars";
+  if (/گیفت|هدیه/i.test(t)) return "gifts";
+  if (/سفارش|رسید|پرداخت|تحویل/i.test(t)) return "order";
+  if (/محصول|کالا/i.test(t)) return "product";
+  if (/مدیریت|پنل/i.test(t)) return "admin";
+  if (/لغو|انصراف/i.test(t)) return "cancel";
+  return "message";
+}
+async function decorateMarkup(env, source) {
+  const markup = source ? structuredClone(source) : { inline_keyboard: [] };
+  if (!markup.inline_keyboard) return markup;
+  const cache = new Map();
+  for (const row of markup.inline_keyboard) {
+    for (const button of row) {
+      if (!button.callback_data || button.icon_custom_emoji_id) continue;
+      const key = emojiKeyForButton(button.callback_data);
+      if (!cache.has(key)) cache.set(key, await emojiId(env, key));
+      const id = cache.get(key);
+      if (id) button.icon_custom_emoji_id = id;
+    }
+  }
+  return markup;
+}
+async function richText(env, text, key) {
+  const id = await emojiId(env, key);
+  if (!id) return { text, entities: undefined };
+  const fallback = ({stars:"⭐",gifts:"🎁",order:"📦",product:"✨",admin:"⚙️",cancel:"✖️",success:"✅",button:"✨",message:"✨"})[key] || "✨";
+  return { text: fallback + " " + text, entities: [{ type: "custom_emoji", offset: 0, length: 2, custom_emoji_id: id }] };
+}
+async function sendRichMessage(env, chat, text, markup) {
+  const key = emojiKeyForMessage(text);
+  const rich = await richText(env, text, key);
+  const decorated = await decorateMarkup(env, markup);
+  const payload = { chat_id: chat, text: rich.text, ...(rich.entities ? { entities: rich.entities } : {}), ...(decorated.inline_keyboard?.length ? { reply_markup: decorated } : {}) };
+  try { return await tg(env, "sendMessage", payload); }
+  catch (error) {
+    if (!rich.entities && !decorated.inline_keyboard?.some(row => row.some(b => b.icon_custom_emoji_id))) throw error;
+    const fallbackMarkup = structuredClone(decorated);
+    for (const row of fallbackMarkup.inline_keyboard || []) for (const button of row) delete button.icon_custom_emoji_id;
+    return tg(env, "sendMessage", { chat_id: chat, text, ...(fallbackMarkup.inline_keyboard?.length ? { reply_markup: fallbackMarkup } : {}) });
+  }
+}
 const msg = async (env, chat, text, reply_markup) => {
-  await sendSticker(env, chat, "message");
   const markup = reply_markup ? structuredClone(reply_markup) : { inline_keyboard: [] };
   if (markup.inline_keyboard && !markup.inline_keyboard.some(row => row.some(b => b.callback_data === "ui:cancel"))) {
     markup.inline_keyboard.push([{ text: "✖️ لغو عملیات", callback_data: "ui:cancel" }]);
   }
-  return tg(env, "sendMessage", { chat_id: chat, text, ...(markup.inline_keyboard?.length ? { reply_markup: markup } : {}) });
+  return sendRichMessage(env, chat, text, markup);
 };
 
 async function getSession(env, id) {
@@ -99,6 +158,14 @@ async function handleMessage(m, env) {
 
   if (isAdmin(id, env)) {
     const session = await getSession(env, id);
+    if (session?.state === "emoji_upload") {
+      const entity = (m.entities || []).find(e => e.type === "custom_emoji" && e.custom_emoji_id);
+      if (!entity) return msg(env, chat, "ایموجی اختصاصی شناسایی نشد. یک پیام بفرست که داخل آن فقط یک Custom Emoji متحرک تلگرام باشد.");
+      await env.DB.prepare("INSERT INTO bot_settings(setting_key,setting_value,updated_at) VALUES(?,?,datetime('now')) ON CONFLICT(setting_key) DO UPDATE SET setting_value=excluded.setting_value,updated_at=datetime('now')")
+        .bind("emoji_" + session.data.key, entity.custom_emoji_id).run();
+      await clearSession(env, id);
+      return msg(env, chat, "شناسه ایموجی اختصاصی ذخیره شد. اگر دسترسی Premium ربات اجازه بدهد، در متن‌ها و آیکون دکمه‌ها نمایش داده می‌شود. ✅", { inline_keyboard: [[{ text: "✨ تنظیم ایموجی‌های دیگر", callback_data: "admin:emojis" }], [{ text: "🏠 پنل مدیریت", callback_data: "admin:home" }]] });
+    }
     if (session?.state === "sticker_upload" && m.sticker?.file_id) {
       await env.DB.prepare("INSERT INTO bot_settings(setting_key,setting_value,updated_at) VALUES(?,?,datetime('now')) ON CONFLICT(setting_key) DO UPDATE SET setting_value=excluded.setting_value,updated_at=datetime('now')")
         .bind("sticker_" + session.data.key, m.sticker.file_id).run();
@@ -207,7 +274,8 @@ async function adminHome(chat, env) {
     inline_keyboard: [
       [{ text: "➕ افزودن محصول", callback_data: "admin:add" }, { text: "📦 مدیریت محصولات", callback_data: "admin:products" }],
       [{ text: "🧾 سفارش‌ها", callback_data: "admin:orders" }, { text: "👥 کاربران", callback_data: "admin:users" }],
-      [{ text: "🎞 تنظیم استیکرهای متحرک", callback_data: "admin:stickers" }]
+      [{ text: "✨ تنظیم ایموجی‌های اختصاصی متحرک", callback_data: "admin:emojis" }],
+      [{ text: "🎞 تنظیم استیکرهای ارسالی", callback_data: "admin:stickers" }]
     ]
   });
 }
@@ -274,6 +342,24 @@ async function handleCallback(q, env) {
     const type = d.split(":")[2];
     await setSession(env, uid, "product_title", { type });
     return msg(env, chat, (type === "stars" ? "نام بسته استارز را بفرست. مثال: بسته ۱۰۰ استارز" : "نام گیفت را بفرست. مثال: گیفت گل رز")+"\nبرای لغو /cancel را بفرست.",{inline_keyboard:[[ {text:"✖️ لغو عملیات",callback_data:"admin:cancel"} ]]});
+  }
+  if (d === "admin:emojis") {
+    if (!isAdmin(uid, env)) return msg(env, chat, "دسترسی غیرمجاز.");
+    const keys = [
+      ["message","همه پیام‌ها"],["stars","بخش استارز"],["gifts","بخش گیفت"],["catalog","فهرست محصولات"],
+      ["product","جزئیات محصول"],["order","سفارش‌ها و پرداخت"],["success","موفقیت و تأیید"],["cancel","لغو عملیات"],
+      ["admin","پنل مدیریت"],["button","دکمه‌های عمومی"]
+    ];
+    const rows = keys.map(([key,label]) => [{ text: "✨ " + label, callback_data: "admin:emoji:" + key }]);
+    rows.push([{ text: "↩️ بازگشت", callback_data: "admin:home" }]);
+    return msg(env, chat, "برای هر بخش، روی دکمه بزن و سپس یک پیام حاوی ایموجی متحرک اختصاصی تلگرام ارسال کن. شناسه Custom Emoji از پیام استخراج و ذخیره می‌شود.", { inline_keyboard: rows });
+  }
+  if (d.startsWith("admin:emoji:")) {
+    if (!isAdmin(uid, env)) return msg(env, chat, "دسترسی غیرمجاز.");
+    const key = d.split(":")[2];
+    if (!["message","stars","gifts","catalog","product","order","success","cancel","admin","button"].includes(key)) return;
+    await setSession(env, uid, "emoji_upload", { key });
+    return msg(env, chat, "اکنون یک پیام بفرست که داخل آن ایموجی متحرک اختصاصی (Custom Emoji) موردنظر باشد. ارسال ایموجی معمولی کافی نیست.");
   }
   if (d === "admin:stickers") {
     if (!isAdmin(uid, env)) return msg(env, chat, "دسترسی غیرمجاز.");
@@ -384,7 +470,17 @@ async function handleCallback(q, env) {
     if (!p) return msg(env, chat, "این محصول دیگر در دسترس نیست.");
     const details = `${p.type === "stars" ? "⭐ بسته تلگرام استارز" : "🎁 تلگرام گیفت"}\\n\\nنام: ${p.title}\\n${p.stars_amount ? "تعداد: " + money(p.stars_amount) + " Stars\\n" : ""}قیمت: ${money(p.price_toman)} تومان\\n\\nتوضیحات: ${p.description || "برای این محصول توضیحی ثبت نشده است."}`;
     const keyboard = { inline_keyboard: [[{ text: "🛒 سفارش این محصول", callback_data: `product:${p.id}` }], [{ text: "↩️ بازگشت به محصولات", callback_data: p.type === "stars" ? "shop:stars" : "shop:gift" }]] };
-    if (p.photo_file_id) return tg(env, "sendPhoto", { chat_id: chat, photo: p.photo_file_id, caption: details, reply_markup: keyboard });
+    if (p.photo_file_id) {
+      const rich = await richText(env, details, "product");
+      const decorated = await decorateMarkup(env, keyboard);
+      try {
+        return await tg(env, "sendPhoto", { chat_id: chat, photo: p.photo_file_id, caption: rich.text, ...(rich.entities ? { caption_entities: rich.entities } : {}), reply_markup: decorated });
+      } catch (error) {
+        const fallback = structuredClone(decorated);
+        for (const row of fallback.inline_keyboard || []) for (const button of row) delete button.icon_custom_emoji_id;
+        return tg(env, "sendPhoto", { chat_id: chat, photo: p.photo_file_id, caption: details, reply_markup: fallback });
+      }
+    }
     return msg(env, chat, details, keyboard);
   }
   if (d.startsWith("product:")) {
