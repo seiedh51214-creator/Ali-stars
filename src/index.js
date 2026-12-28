@@ -290,6 +290,17 @@ async function handleApi(request, env, url) {
     const auth = await miniAppUser(request, env);
     if (auth.error) return apiJson(request, { ok:false, error:auth.error, needJoin:!!auth.needJoin }, auth.status);
     if (!isAdmin(auth.user.id, env)) return apiJson(request, { ok:false, error:"دسترسی مدیریت لازم است." }, 403);
+    if (path === "/api/admin/receipt" && request.method === "GET") {
+      const orderId=Number(url.searchParams.get("id"));
+      if(!Number.isSafeInteger(orderId)||orderId<1)return new Response("Not found",{status:404,headers:apiCors(request)});
+      const receipt=await env.DB.prepare("SELECT telegram_file_id FROM payment_submissions WHERE order_id=? ORDER BY rowid DESC LIMIT 1").bind(orderId).first();
+      if(!receipt?.telegram_file_id)return new Response("Receipt not found",{status:404,headers:apiCors(request)});
+      const file=await tg(env,"getFile",{file_id:receipt.telegram_file_id});
+      const imageResponse=await fetch("https://api.telegram.org/file/bot"+env.BOT_TOKEN+"/"+file.file_path);
+      if(!imageResponse.ok)return new Response("Receipt unavailable",{status:502,headers:apiCors(request)});
+      const headers=new Headers(apiCors(request));headers.set("Content-Type",imageResponse.headers.get("Content-Type")||"image/jpeg");headers.set("Cache-Control","private, no-store");
+      return new Response(imageResponse.body,{status:200,headers});
+    }
     if (path === "/api/admin/summary" && request.method === "GET") {
       const [products,users,orders,pending,revenue] = await Promise.all([
         env.DB.prepare("SELECT COUNT(*) AS n FROM products WHERE active=1").first(),
@@ -301,7 +312,7 @@ async function handleApi(request, env, url) {
       return apiJson(request,{ok:true,stats:{products:products?.n||0,users:users?.n||0,orders:orders?.n||0,pending:pending?.n||0,revenue:revenue?.n||0}});
     }
     if (path === "/api/admin/orders" && request.method === "GET") {
-      const r=await env.DB.prepare("SELECT o.id,o.status,o.total_toman,o.created_at,u.telegram_id,u.username,u.first_name FROM orders o JOIN users u ON u.id=o.user_id ORDER BY o.id DESC LIMIT 100").all();
+      const r=await env.DB.prepare("SELECT o.id,o.status,o.total_toman,o.created_at,u.telegram_id,u.username,u.first_name,EXISTS(SELECT 1 FROM payment_submissions ps WHERE ps.order_id=o.id) AS has_receipt FROM orders o JOIN users u ON u.id=o.user_id ORDER BY o.id DESC LIMIT 100").all();
       return apiJson(request,{ok:true,orders:r.results||[]});
     }
     if (path === "/api/admin/users" && request.method === "GET") {
