@@ -100,11 +100,18 @@ async function handleMessage(m, env) {
       return msg(env, chat, "قیمت فروش این مقدار استارز را به تومان و فقط به‌صورت عدد بفرست. مثال: 250000");
     }
     if (session?.state === "product_price" && m.text) {
-      const price = Number(m.text.trim());
-      if (!Number.isSafeInteger(price) || price < 1 || price > 100000000000) return msg(env, chat, "قیمت معتبر نیست. مبلغ را به تومان و به‌صورت عدد صحیح بفرست.");
-      const next = { ...session.data, price_toman: price };
-      await setSession(env, id, "product_photo", next);
-      return msg(env, chat, "حالا عکس محصول را به‌صورت عکس (Photo) ارسال کن. اگر فعلاً عکس نداری، /skip را بفرست.");
+      const price=Number(m.text.trim());
+      if(!Number.isSafeInteger(price)||price<1||price>100000000000)return msg(env,chat,"قیمت معتبر نیست. مبلغ را به تومان و به‌صورت عدد صحیح بفرست.");
+      const next={...session.data,price_toman:price};
+      await setSession(env,id,"product_description",next);
+      return msg(env,chat,"توضیحات محصول را بفرست (حداکثر ۵۰۰ نویسه) یا اگر توضیحی نداری /skip را ارسال کن.");
+    }
+    if(session?.state==="product_description"&&m.text){
+      const description=m.text.trim()==="/skip"?null:m.text.trim();
+      if(description&&description.length>500)return msg(env,chat,"توضیحات حداکثر ۵۰۰ نویسه باشد.");
+      const next={...session.data,description};
+      await setSession(env,id,"product_photo",next);
+      return msg(env,chat,"حالا عکس محصول را به‌صورت Photo ارسال کن؛ برای ثبت بدون عکس /skip را بفرست. برای لغو /cancel.");
     }
     if (session?.state === "product_photo") {
       if (m.photo?.length) return finishProduct(env, chat, id, m.photo[m.photo.length - 1].file_id);
