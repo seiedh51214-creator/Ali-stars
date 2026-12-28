@@ -61,3 +61,8 @@
 - عضویت در کانال `@stars_gift_iran` برای استفاده از ربات و Mini App الزامی است. ربات باید در کانال دسترسی مدیر داشته باشد تا `getChatMember` بتواند وضعیت همه کاربران را بررسی کند.
 - برای اتصال دامنهٔ Mini App، در BotFather دامنهٔ `seiedh51214-creator.github.io` را با دستور `/setdomain` ثبت کن.
 - پرداخت و تحویل همچنان دستی است؛ پس از ثبت سفارش در Mini App، کاربر رسید را در گفت‌وگوی ربات ارسال می‌کند.
+
+
+## Hosting
+
+The production storefront is being migrated to Cloudflare Pages. The GitHub repository remains the source of truth; the existing Cloudflare Worker and D1 database continue to provide the API and data layer.
