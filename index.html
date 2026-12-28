@@ -40,12 +40,18 @@
     .status{font-size:11px;color:var(--muted);min-height:20px;margin:0 0 12px}.hidden{display:none!important}
     @media(max-width:760px){.hero{grid-template-columns:1fr;padding-top:35px;gap:0}.hero-art{min-height:210px;grid-row:1}.orb{width:190px}.orb span{font-size:80px}.hero-copy{grid-row:2}.grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.product-img{height:135px}.product-body{padding:12px}.product h3{font-size:13px}.buy{padding:9px 10px}.section-head h2{font-size:20px}}
     @media(max-width:420px){.shell{width:calc(100% - 22px)}header{height:66px}.brand-mark{width:38px;height:38px}.ghost{padding:9px 10px;font-size:11px}.hero{padding-top:23px}.grid{grid-template-columns:1fr 1fr}.product-img{height:120px}.product-foot{align-items:flex-start;flex-direction:column}.buy{width:100%}.search{max-width:none;min-width:100%}}
-  </style>
+
+    .dashboard-dialog{width:min(760px,100%);max-height:min(86vh,850px);overflow:auto;text-align:right;padding:24px;background:linear-gradient(145deg,#191b22,#101116);border-color:#d8b15e55}
+    .panel-top{display:flex;align-items:flex-start;justify-content:space-between;gap:15px;margin-bottom:20px}.panel-top h3{font-size:25px;margin:10px 0 5px}.panel-top p{margin:0;color:var(--muted)}
+    .dash-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:16px 0 24px}.dash-stat{border:1px solid #ffffff12;background:linear-gradient(145deg,#20232b,#14161c);border-radius:15px;padding:15px}.dash-stat b{display:block;color:var(--gold2);font-size:20px;margin-bottom:6px}.dash-stat span{font-size:11px;color:var(--muted)}
+    .dashboard-dialog h4{margin:22px 0 12px}.dash-list{display:grid;gap:9px}.dash-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:13px;border:1px solid #ffffff12;background:#ffffff06;border-radius:13px;text-align:right}.dash-row strong{display:block;font-size:13px;margin-bottom:5px}.dash-row small{color:var(--muted);font-size:11px;line-height:1.8}.dash-actions{display:flex;gap:6px;flex-wrap:wrap}.dash-actions button{font-size:11px;padding:8px 10px}.admin-tabs{display:flex;gap:7px;flex-wrap:wrap;margin:15px 0}.admin-dialog{width:min(900px,100%)}.empty-dash{padding:25px;text-align:center;color:var(--muted);border:1px dashed var(--line);border-radius:12px}
+    @media(max-width:520px){.dash-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.dashboard-dialog{padding:17px}.panel-top h3{font-size:21px}.dash-row{align-items:flex-start;flex-direction:column}.dash-actions{width:100%}.dash-actions button{flex:1}}
+\n  </style>
 </head>
 <body>
 <header><div class="shell nav">
   <a class="brand" href="#"><span class="brand-mark">★</span><span>ALI STARS<small>TELEGRAM DIGITAL STORE</small></span></a>
-  <div class="nav-actions"><button class="ghost" id="ordersBtn">سفارش‌های من</button><button class="gold-btn" id="openBotBtn">فروشگاه تلگرام</button></div>
+  <div class="nav-actions"><button class="ghost" id="accountBtn">حساب من</button><button class="ghost hidden" id="adminBtn">مدیریت</button><button class="gold-btn" id="openBotBtn">ورود به تلگرام</button></div>
 </div></header>
 <main class="shell">
   <section class="hero">
@@ -81,7 +87,7 @@
   if (webApp) { webApp.ready(); webApp.expand(); }
   const initData = webApp ? webApp.initData : "";
   const $ = id => document.getElementById(id);
-  const state = { products: [], filter: "all", user: null, member: false };
+  const state = { products: [], filter: "all", user: null, member: false, adminTab:"orders" };
   const money = n => new Intl.NumberFormat("fa-IR").format(Number(n || 0));
   const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
   async function api(path, options={}) {
@@ -164,10 +170,36 @@
       openModal("📦","سفارش‌های من",lines.join("\n")||"هنوز سفارشی ثبت نکرده‌ای.",[{label:"بستن",primary:true}]);
     } catch(e){if(e.needJoin||e.status===403)showGate("عضویت در کانال الزامی است",e.message);else openModal("⚠️","خطا",e.message,[{label:"بستن",primary:true}]);}
   }
-  document.querySelectorAll(".tab").forEach(b=>b.addEventListener("click",()=>{document.querySelectorAll(".tab").forEach(x=>x.classList.remove("active"));b.classList.add("active");state.filter=b.dataset.filter;render();}));
+
+  function closePanel(id){$(id).classList.remove("show");}
+  function showStats(host,items){host.replaceChildren();items.forEach(([n,l])=>{const el=document.createElement("div");el.className="dash-stat";el.innerHTML="<b>"+esc(n)+"</b><span>"+esc(l)+"</span>";host.appendChild(el);});}
+  async function openAccount(){
+    if(!initData){openModal("🔐","ورود به حساب","برای دسترسی به حساب و سفارش‌ها، ابتدا ربات ALI STARS را باز کن و فروشگاه را از داخل آن اجرا کن.",[{label:"باشه",primary:true}]);return;}
+    $("accountPanel").classList.add("show");$("accountName").textContent=(state.user?.first_name||"کاربر ALI STARS")+(state.user?.username?" · @"+state.user.username:"");
+    try{const d=await api("/api/orders");showStats($("accountStats"),[[money((d.orders||[]).length),"تعداد سفارش‌ها"],[state.user?.role==="admin"?"مدیر":"مشتری","نوع حساب"]]);const host=$("accountOrders");host.replaceChildren();const labels={awaiting_payment:"در انتظار پرداخت",payment_submitted:"رسید ارسال شده",approved:"پرداخت تأیید شده",rejected:"پرداخت رد شده",fulfilled:"تحویل شده",cancelled:"لغو شده"};(d.orders||[]).forEach(o=>{const el=document.createElement("div");el.className="dash-row";el.innerHTML="<div><strong>سفارش #"+esc(o.id)+"</strong><small>"+esc(labels[o.status]||o.status)+"</small></div><b class='price'>"+money(o.total_toman)+" تومان</b>";host.appendChild(el);});if(!d.orders?.length)host.innerHTML='<div class="empty-dash">هنوز سفارشی ثبت نکرده‌ای.</div>';}catch(e){$("accountOrders").textContent=e.message;}
+  }
+  async function loadAdmin(tab="orders"){
+    state.adminTab=tab;$("adminPanel").classList.add("show");$("adminContent").innerHTML='<div class="empty-dash">در حال دریافت اطلاعات...</div>';
+    try{
+      const summary=await api("/api/admin/summary");const s=summary.stats;showStats($("adminStats"),[[money(s.orders),"کل سفارش‌ها"],[money(s.pending),"سفارش‌های نیازمند بررسی"],[money(s.products),"محصولات فعال"],[money(s.users),"کاربران"],[money(s.revenue),"فروش تأییدشده · تومان"]]);
+      const data=await api("/api/admin/"+tab);const host=$("adminContent");host.replaceChildren();
+      const rows=tab==="orders"?data.orders:tab==="products"?data.products:data.users;
+      (rows||[]).forEach(item=>{const el=document.createElement("div");el.className="dash-row";let title="",sub="",actions="";
+        if(tab==="orders"){title="سفارش #"+item.id;sub=(item.first_name||"کاربر")+" · "+item.status+" · "+money(item.total_toman)+" تومان";actions='<button class="small-btn" data-order="'+item.id+'" data-status="approved">تأیید پرداخت</button><button class="small-btn" data-order="'+item.id+'" data-status="fulfilled">تحویل شد</button><button class="small-btn" data-order="'+item.id+'" data-status="rejected">رد پرداخت</button>';}
+        else if(tab==="products"){title=item.title;sub=(item.type==="stars"?"استارز":"گیفت")+" · "+money(item.price_toman)+" تومان · "+(item.active?"فعال":"غیرفعال");actions='<button class="small-btn" data-product="'+item.id+'" data-toggle="'+(item.active?0:1)+'">'+(item.active?"غیرفعال‌کردن":"فعال‌کردن")+'</button><button class="small-btn" data-delete="'+item.id+'">حذف</button>';}
+        else{title=item.first_name||"کاربر";sub="@"+(item.username||"بدون نام کاربری")+" · ID "+item.telegram_id; }
+        el.innerHTML="<div><strong>"+esc(title)+"</strong><small>"+esc(sub)+"</small></div><div class='dash-actions'>"+actions+"</div>";host.appendChild(el);
+      });
+      if(!rows?.length)host.innerHTML='<div class="empty-dash">موردی برای نمایش وجود ندارد.</div>';
+      host.querySelectorAll("[data-order]").forEach(b=>b.onclick=async()=>{if(confirm("وضعیت سفارش تغییر کند؟")){await api("/api/admin/order-status",{method:"POST",body:JSON.stringify({id:Number(b.dataset.order),status:b.dataset.status})});loadAdmin("orders");}});
+      host.querySelectorAll("[data-product]").forEach(b=>b.onclick=async()=>{const p=rows.find(x=>x.id===Number(b.dataset.product));await api("/api/admin/products",{method:"PUT",body:JSON.stringify({...p,active:b.dataset.toggle==="1"})});loadAdmin("products");});
+      host.querySelectorAll("[data-delete]").forEach(b=>b.onclick=async()=>{if(confirm("این محصول حذف شود؟")){await api("/api/admin/products?id="+b.dataset.delete,{method:"DELETE"});loadAdmin("products");}});
+    }catch(e){$("adminContent").textContent=e.message;}
+  }
+\n  $("accountBtn").onclick=openAccount;$("adminBtn").onclick=()=>loadAdmin("orders");\n  document.querySelectorAll("[data-close]").forEach(b=>b.onclick=()=>closePanel(b.dataset.close));\n  document.querySelectorAll("[data-admin-tab]").forEach(b=>b.onclick=()=>{document.querySelectorAll("[data-admin-tab]").forEach(x=>x.classList.remove("active"));b.classList.add("active");loadAdmin(b.dataset.adminTab);});\n  document.querySelectorAll(".tab").forEach(b=>b.addEventListener("click",()=>{document.querySelectorAll(".tab").forEach(x=>x.classList.remove("active"));b.classList.add("active");state.filter=b.dataset.filter;render();}));
   $("search").addEventListener("input",render);
   $("browseBtn").onclick=()=>$("catalog").scrollIntoView({behavior:"smooth"});
-  $("ordersBtn").onclick=loadOrders;
+  $("ordersBtn") && ($("ordersBtn").onclick=loadOrders);
   $("channelBtn").onclick=$("joinBtn").onclick=()=>{if(webApp)webApp.openTelegramLink(CHANNEL);else window.open(CHANNEL,"_blank","noopener");};
   $("openBotBtn").onclick=()=>{if(webApp)webApp.close();else showGate("ورود از تلگرام","برای ثبت سفارش، ربات ALI STARS را باز کن و از دکمهٔ فروشگاه استفاده کن.");};
   $("checkBtn").onclick=checkMembership;
