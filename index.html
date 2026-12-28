@@ -480,7 +480,7 @@
       $("openBotBtn").disabled=true;$("openBotBtn").textContent="در حال اتصال...";
       const result=await api("/api/login/start",{method:"POST",body:"{}"});
       openModal("📱","تأیید هویت با تلگرام","۱. ربات را باز کن.\n۲. دکمه «تأیید شماره و ورود به سایت» را بزن.\n۳. اشتراک‌گذاری شماره خودت را تأیید کن.\n\nاین درخواست ۱۰ دقیقه اعتبار دارد.",[
-        {label:"باز کردن ربات تلگرام",primary:true,run:()=>window.open(result.bot_url,"_blank","noopener")},
+        {label:"باز کردن ربات تلگرام",primary:true,run:()=>{if(webApp)webApp.openTelegramLink(result.bot_url);else window.open(result.bot_url,"_blank","noopener");}},
         {label:"بستن"}
       ]);
       let attempts=0;const timer=setInterval(async()=>{
