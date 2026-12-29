@@ -1,338 +1,43 @@
 <!doctype html>
 <html lang="fa" dir="rtl">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#090a0d">
-  <meta name="description" content="ALI STARS؛ فروشگاه Telegram Stars و Telegram Gifts">
-  <title>ALI STARS | فروشگاه تلگرام</title>
-  <link rel="preconnect" href="https://telegram.org">
-  <script src="https://telegram.org/js/telegram-web-app.js"></script>
-  <style>
-    :root{color-scheme:dark;--bg:#090a0d;--panel:#111319;--panel2:#171a22;--gold:#e7bd65;--gold2:#f8df9b;--muted:#9a9daa;--line:#282b34;--white:#f7f5ef;--green:#55c79a;--red:#e77b7b}
-    *{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:radial-gradient(ellipse at 50% -20%,#292113 0,transparent 42%),var(--bg);color:var(--white);font-family:Tahoma,Arial,sans-serif;min-height:100vh}
-    button{font:inherit;cursor:pointer}a{color:inherit;text-decoration:none}.shell{width:min(1120px,100% - 32px);margin:auto}
-    header{height:76px;border-bottom:1px solid #ffffff12;background:#090a0ddd;backdrop-filter:blur(16px);position:sticky;top:0;z-index:5}
-    .nav{height:100%;display:flex;align-items:center;justify-content:space-between;gap:14px}.brand{display:flex;align-items:center;gap:11px;font-weight:900;letter-spacing:1.5px}
-    .brand-mark{width:42px;height:42px;border-radius:14px;background:linear-gradient(145deg,#ffe6a1,#bd8735);display:grid;place-items:center;color:#241a09;font-size:23px;box-shadow:0 6px 24px #d8aa4b35}
-    .brand small{display:block;color:var(--muted);font-size:10px;letter-spacing:0;margin-top:3px;font-weight:500}
-    .nav-actions{display:flex;gap:8px}.ghost,.gold-btn,.small-btn{border:1px solid var(--line);border-radius:13px;padding:11px 15px;background:#ffffff08;color:var(--white)}
-    .gold-btn{background:linear-gradient(135deg,var(--gold2),#c28b38);color:#211708;border:0;font-weight:800;box-shadow:0 8px 24px #d4a84b20}.small-btn{padding:9px 12px;font-size:12px}
-    .hero{padding:54px 0 34px;display:grid;grid-template-columns:1.15fr .85fr;align-items:center;gap:30px}
-    .eyebrow{display:inline-flex;align-items:center;gap:8px;border:1px solid #dcb75b55;color:var(--gold2);background:#dcb75b12;border-radius:99px;padding:8px 13px;font-size:12px}
-    h1{font-size:clamp(34px,6vw,58px);line-height:1.2;margin:18px 0 12px;letter-spacing:-1.6px}h1 span{color:var(--gold2)}
-    .hero p{color:#b9bac2;line-height:2;font-size:14px;max-width:560px;margin:0 0 22px}.hero-actions{display:flex;gap:10px;flex-wrap:wrap}
-    .hero-art{min-height:260px;position:relative;display:grid;place-items:center}.orb{width:min(270px,70vw);aspect-ratio:1;border-radius:50%;background:radial-gradient(circle at 35% 28%,#fff0c4 0,#e4b85d 13%,#9a6725 40%,#292015 67%,#101116 72%);box-shadow:0 0 70px #d6a64a2c,inset -15px -18px 30px #0008;display:grid;place-items:center;transform:rotate(-12deg)}
-    .orb span{font-size:112px;color:#2b1d09;text-shadow:0 5px 0 #f8d990,0 12px 20px #0008}.spark{position:absolute;color:var(--gold2);font-size:23px;animation:float 3s ease-in-out infinite}.s1{top:12%;right:18%}.s2{bottom:13%;left:18%;animation-delay:1s}.s3{top:25%;left:12%;font-size:14px;animation-delay:.5s}
-    @keyframes float{50%{transform:translateY(-12px) rotate(18deg)}}
-    .trust-row{display:flex;gap:18px;flex-wrap:wrap;color:var(--muted);font-size:11px;margin-top:22px}.trust-row span{display:flex;align-items:center;gap:6px}
-    .section-head{display:flex;align-items:end;justify-content:space-between;gap:12px;margin:18px 0 18px}.section-head h2{font-size:23px;margin:0 0 7px}.section-head p{font-size:12px;color:var(--muted);margin:0}
-    .toolbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:18px}.tabs{display:flex;gap:7px;flex-wrap:wrap}.tab{border:1px solid var(--line);background:#ffffff06;color:#b9bbc4;padding:10px 15px;border-radius:12px;font-size:12px}.tab.active{background:#dcb75b18;border-color:#dcb75b88;color:var(--gold2)}
-    .search{margin-right:auto;min-width:190px;flex:1;max-width:280px;background:#111319;border:1px solid var(--line);border-radius:12px;color:white;padding:11px 13px;outline:none}
-    .grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:15px;margin-bottom:60px}.product{background:linear-gradient(145deg,#171a22,#101218);border:1px solid var(--line);border-radius:19px;overflow:hidden;transition:.2s;min-width:0}.product:hover{transform:translateY(-3px);border-color:#cba55288;box-shadow:0 15px 40px #0005}
-    .product-img{height:170px;background:radial-gradient(circle at 50% 30%,#44351d,#171820 70%);display:grid;place-items:center;overflow:hidden}.product-img img{width:100%;height:100%;object-fit:cover}.product-placeholder{font-size:55px;filter:drop-shadow(0 8px 15px #0008)}
-    .product-body{padding:15px}.tag{display:inline-block;color:var(--gold2);background:#dcb75b14;border:1px solid #dcb75b30;padding:5px 8px;border-radius:8px;font-size:10px}.product h3{font-size:15px;margin:12px 0 7px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.desc{color:var(--muted);font-size:11px;line-height:1.8;min-height:38px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-    .product-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:15px}.price{color:var(--gold2);font-weight:900;font-size:15px}.price small{font-size:10px;color:var(--muted);font-weight:500}.buy{border:0;border-radius:11px;background:linear-gradient(135deg,#f6dda0,#c18b3b);color:#211708;padding:10px 13px;font-size:11px;font-weight:900}
-    .empty{grid-column:1/-1;text-align:center;padding:55px 20px;color:var(--muted);border:1px dashed var(--line);border-radius:18px}
-    footer{border-top:1px solid var(--line);padding:25px 0 35px;color:var(--muted);font-size:11px;line-height:2}.footer-row{display:flex;justify-content:space-between;gap:15px;flex-wrap:wrap}
-    .overlay{position:fixed;inset:0;background:#050609eF;z-index:20;display:none;align-items:center;justify-content:center;padding:18px;backdrop-filter:blur(10px)}.overlay.show{display:flex}
-    .dialog{width:min(440px,100%);background:#151820;border:1px solid #d5ad5c55;border-radius:22px;padding:24px;text-align:center;box-shadow:0 25px 90px #000a}.dialog-icon{font-size:42px;margin-bottom:10px}.dialog h3{font-size:20px;margin:5px 0 10px}.dialog p{font-size:12px;color:#b8bac4;line-height:2;margin:0 0 18px;white-space:pre-wrap}.dialog-actions{display:flex;gap:9px;justify-content:center;flex-wrap:wrap}.dialog-actions button{flex:1;min-width:120px}
-    .status{font-size:11px;color:var(--muted);min-height:20px;margin:0 0 12px}.hidden{display:none!important}
-    @media(max-width:760px){.hero{grid-template-columns:1fr;padding-top:35px;gap:0}.hero-art{min-height:210px;grid-row:1}.orb{width:190px}.orb span{font-size:80px}.hero-copy{grid-row:2}.grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.product-img{height:135px}.product-body{padding:12px}.product h3{font-size:13px}.buy{padding:9px 10px}.section-head h2{font-size:20px}}
-    @media(max-width:420px){.shell{width:calc(100% - 22px)}header{height:66px}.brand-mark{width:38px;height:38px}.ghost{padding:9px 10px;font-size:11px}.hero{padding-top:23px}.grid{grid-template-columns:1fr 1fr}.product-img{height:120px}.product-foot{align-items:flex-start;flex-direction:column}.buy{width:100%}.search{max-width:none;min-width:100%}}
-
-    .dashboard-dialog{width:min(760px,100%);max-height:min(86vh,850px);overflow:auto;text-align:right;padding:24px;background:linear-gradient(145deg,#191b22,#101116);border-color:#d8b15e55}
-    .panel-top{display:flex;align-items:flex-start;justify-content:space-between;gap:15px;margin-bottom:20px}.panel-top h3{font-size:25px;margin:10px 0 5px}.panel-top p{margin:0;color:var(--muted)}
-    .dash-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:16px 0 24px}.dash-stat{border:1px solid #ffffff12;background:linear-gradient(145deg,#20232b,#14161c);border-radius:15px;padding:15px}.dash-stat b{display:block;color:var(--gold2);font-size:20px;margin-bottom:6px}.dash-stat span{font-size:11px;color:var(--muted)}
-    .dashboard-dialog h4{margin:22px 0 12px}.dash-list{display:grid;gap:9px}.dash-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:13px;border:1px solid #ffffff12;background:#ffffff06;border-radius:13px;text-align:right}.dash-row strong{display:block;font-size:13px;margin-bottom:5px}.dash-row small{color:var(--muted);font-size:11px;line-height:1.8}.dash-actions{display:flex;gap:6px;flex-wrap:wrap}.dash-actions button{font-size:11px;padding:8px 10px}.admin-tabs{display:flex;gap:7px;flex-wrap:wrap;margin:15px 0}.admin-dialog{width:min(900px,100%)}.empty-dash{padding:25px;text-align:center;color:var(--muted);border:1px dashed var(--line);border-radius:12px}
-    @media(max-width:520px){.dash-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.dashboard-dialog{padding:17px}.panel-top h3{font-size:21px}.dash-row{align-items:flex-start;flex-direction:column}.dash-actions{width:100%}.dash-actions button{flex:1}}
-\n
-    /* Premium storefront refinement */
-    body{background:radial-gradient(ellipse at 12% 5%,#35281755 0,transparent 34%),radial-gradient(ellipse at 92% 38%,#20263a44 0,transparent 30%),#090a0d}
-    .shell{width:min(1180px,100% - 40px)}
-    header{background:#090a0de8;border-bottom:1px solid #d5ad5c22;box-shadow:0 12px 35px #0003}
-    .brand-mark{border-radius:15px;box-shadow:0 0 0 5px #dcb75b0d,0 10px 32px #d8aa4b35}
-    .hero{position:relative;padding:clamp(28px,5vw,62px);margin:28px auto 42px;border:1px solid #dcb75b30;border-radius:30px;background:linear-gradient(125deg,#181a20ed 0%,#111319e8 55%,#211b11d9 100%);box-shadow:0 28px 90px #0006,inset 0 1px #ffffff12;overflow:hidden}
-    .hero:before{content:"";position:absolute;inset:auto -12% -65% 28%;height:330px;background:radial-gradient(ellipse,#d8a94b18,transparent 68%);pointer-events:none}
-    .hero-copy{position:relative;z-index:1}.hero h1{font-weight:900;letter-spacing:-2px}.hero p{font-size:15px;color:#c5c6ce}
-    .eyebrow{box-shadow:inset 0 1px #ffffff12}.hero-art{z-index:1}.orb{border:1px solid #ffe6a155;box-shadow:0 0 90px #d6a64a35,inset -15px -18px 30px #0008,0 25px 60px #0007}
-    .trust-row span{border:1px solid #ffffff12;background:#ffffff06;padding:8px 11px;border-radius:99px}
-    .section-head{margin:28px 0 20px}.section-head h2{font-size:26px;font-weight:900}.section-head p{font-size:13px}
-    .toolbar{padding:10px;border:1px solid #ffffff10;background:#111319aa;border-radius:17px}
-    .tab,.search{transition:border-color .2s,background .2s}.tab:hover,.ghost:hover{border-color:#dcb75b88;background:#dcb75b12}
-    .search:focus{border-color:#dcb75b99;box-shadow:0 0 0 3px #dcb75b14}
-    .grid{gap:18px}.product{border-radius:22px;background:linear-gradient(150deg,#1b1e27,#101218 78%);box-shadow:0 14px 36px #0003}
-    .product-img{height:190px;background:radial-gradient(circle at 50% 20%,#5a4628,#171820 72%);position:relative}
-    .product-img:after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,transparent 65%,#08090d55);pointer-events:none}
-    .product-body{padding:18px}.product h3{font-size:16px}.desc{font-size:12px;line-height:1.9}
-    .buy,.gold-btn{transition:transform .18s,filter .18s,box-shadow .18s}.buy:hover,.gold-btn:hover{transform:translateY(-2px);filter:brightness(1.06);box-shadow:0 12px 28px #d4a84b35}
-    .product:hover{transform:translateY(-5px);border-color:#dcb75baa;box-shadow:0 22px 50px #0007}
-    footer{margin-top:24px;background:linear-gradient(180deg,transparent,#11131966)}
-    @media(max-width:760px){.shell{width:calc(100% - 24px)}.hero{border-radius:23px;margin:17px auto 30px;padding:22px 18px}.hero-art{min-height:190px}.product-img{height:145px}.section-head h2{font-size:22px}.grid{gap:11px}}
-    @media(max-width:420px){.shell{width:calc(100% - 20px)}.hero{padding:18px 14px}.hero-art{min-height:170px}.product-img{height:120px}.product-body{padding:11px}}
-
-
-    /* ALI STARS — complete visual system refresh */
-    @import url('https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;600;700;800;900&display=swap');
-    :root{
-      --bg:#08090d;--panel:#11141c;--panel2:#191d27;--gold:#e9bd67;--gold2:#ffe2a0;
-      --muted:#a4a8b4;--line:#ffffff16;--white:#f7f5ef;--green:#69d6a5;--red:#f08080;
-      --radius:22px;--shadow:0 24px 80px #0008;
-    }
-    html{scroll-padding-top:90px}
-    body{font-family:"Vazirmatn",Tahoma,Arial,sans-serif;background:
-      radial-gradient(ellipse at 50% -24%,#57401d55,transparent 46%),
-      radial-gradient(ellipse at 100% 58%,#25203a44,transparent 35%),var(--bg);
-      letter-spacing:0;line-height:1.75}
-    button,input{font-family:inherit}
-    button{transition:transform .18s ease,background .18s ease,border-color .18s ease,box-shadow .18s ease,opacity .18s ease}
-    button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid var(--gold2);outline-offset:3px}
-    button:disabled{opacity:.55;cursor:wait;transform:none!important}
-    .shell{width:min(1160px,calc(100% - 44px))}
-    header{height:78px;background:#090a0dec;border-bottom:1px solid #e8bd6725;backdrop-filter:blur(22px)}
-    .nav{gap:20px}
-    .brand{gap:13px;font-size:17px;letter-spacing:1.1px}
-    .brand-mark{width:46px;height:46px;border-radius:16px;font-size:25px;background:linear-gradient(145deg,#fff0c1 0%,#e5b95f 48%,#a56e27 100%);box-shadow:0 8px 26px #d5a74a38,inset 0 1px #fff9}
-    .brand small{font-family:Arial,sans-serif;font-size:9px;letter-spacing:1.8px;color:#b9a477}
-    .nav-actions{align-items:center;gap:10px}
-    .ghost,.gold-btn,.small-btn,.tab,.buy{font-family:inherit;font-weight:700;border-radius:13px}
-    .ghost{border:1px solid #ffffff20;background:#ffffff08;color:#eee9dd;padding:11px 17px}
-    .ghost:hover{border-color:#e8bd6780;background:#e8bd6712;transform:translateY(-1px)}
-    .gold-btn,.buy{background:linear-gradient(125deg,#ffedbd 0%,#e8bd67 52%,#bd8437 100%);color:#201707;border:1px solid #ffe6a5;font-weight:900;box-shadow:0 8px 26px #d9aa4a25,inset 0 1px #fff9}
-    .gold-btn{padding:12px 20px}
-    .gold-btn:hover,.buy:hover{transform:translateY(-2px);filter:brightness(1.07);box-shadow:0 13px 32px #d9aa4a38}
-    .hero{position:relative;isolation:isolate;grid-template-columns:1.08fr .92fr;gap:35px;margin:34px auto 55px;padding:clamp(28px,5vw,62px);min-height:400px;border:1px solid #dcb75b36;border-radius:32px;background:linear-gradient(118deg,#191b22f5 0%,#11141bf2 54%,#211b11e8 100%);box-shadow:var(--shadow),inset 0 1px #ffffff13;overflow:hidden}
-    .hero:before{content:"";position:absolute;z-index:-1;width:550px;height:550px;left:-210px;top:-320px;border-radius:50%;border:1px solid #e8bd671c;box-shadow:0 0 0 42px #e8bd6707,0 0 0 90px #e8bd6705}
-    .hero:after{content:"";position:absolute;z-index:-1;inset:auto 0 0;height:1px;background:linear-gradient(90deg,transparent,#e8bd6755,transparent)}
-    .eyebrow{font-size:12px;font-weight:700;padding:8px 14px;border:1px solid #e8bd6750;background:#e8bd670e;color:#ffe4a8}
-    h1{font-size:clamp(36px,5.4vw,62px);line-height:1.35;letter-spacing:-1.7px;margin:22px 0 14px;font-weight:900}
-    h1 span{background:linear-gradient(90deg,#fff0bf,#dcae55);background-clip:text;-webkit-background-clip:text;color:transparent}
-    .hero p{font-size:15px;line-height:2.2;color:#c5c6ce;max-width:570px}
-    .hero-actions{gap:12px}
-    .hero-actions button{min-height:48px;padding-inline:20px}
-    .hero-art{min-height:270px}
-    .orb{width:min(285px,70vw);background:radial-gradient(circle at 34% 26%,#fff5d5 0,#e8c16d 13%,#a16d2a 40%,#282016 68%,#101116 72%);border:1px solid #ffe9ad88;box-shadow:0 0 100px #d6a64a35,inset -15px -18px 30px #0008,0 28px 65px #0008}
-    .orb span{font-size:120px;color:#30200a;text-shadow:0 3px 0 #fff0b5,0 10px 24px #0009}
-    .trust-row{gap:9px;margin-top:25px}
-    .trust-row span{border:1px solid #ffffff14;background:#ffffff07;border-radius:12px;padding:9px 12px;color:#c5c5c9;font-size:11px}
-    #catalog{scroll-margin-top:100px;padding-bottom:24px}
-    .section-head{margin:0 0 22px;align-items:center}
-    .section-head h2{font-size:27px;font-weight:900;margin-bottom:4px;letter-spacing:-.4px}
-    .section-head p{font-size:13px;color:#a6a8b1}
-    #countLabel{white-space:nowrap}
-    .toolbar{padding:12px;margin-bottom:20px;border:1px solid #ffffff13;border-radius:18px;background:linear-gradient(135deg,#171a22d9,#101219e8);box-shadow:0 10px 32px #0002}
-    .tabs{gap:8px}
-    .tab{padding:10px 17px;border-radius:12px;background:#ffffff08;border:1px solid #ffffff14;color:#c5c6cd;font-size:12px}
-    .tab.active{background:linear-gradient(135deg,#e8bd6724,#e8bd670b);border-color:#e8bd6780;color:#ffe2a0;box-shadow:inset 0 1px #ffffff12}
-    .search{font-family:inherit;max-width:320px;min-height:43px;background:#090b10;border:1px solid #ffffff1a;border-radius:12px;font-size:12px;color:#fff;padding:11px 15px}
-    .search::placeholder{color:#777d8b}
-    .grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;margin-bottom:42px}
-    .product{border-radius:22px;border:1px solid #ffffff16;background:linear-gradient(150deg,#1b1e27,#101219 78%);box-shadow:0 13px 38px #0004;transition:transform .22s,border-color .22s,box-shadow .22s}
-    .product:hover{transform:translateY(-5px);border-color:#e8bd6780;box-shadow:0 24px 55px #0007}
-    .product-img{height:190px;background:radial-gradient(circle at 50% 30%,#554326,#171923 70%)}
-    .product-img img{transition:transform .5s}
-    .product:hover .product-img img{transform:scale(1.045)}
-    .product-body{padding:19px}
-    .tag{font-family:Arial,"Vazirmatn",sans-serif;font-size:9px;letter-spacing:.8px;font-weight:800;border-radius:7px;padding:6px 9px}
-    .product h3{font-size:16px;font-weight:800;margin:13px 0 6px}
-    .desc{font-size:12px;line-height:1.9;color:#aeb1bb;min-height:44px}
-    .product-foot{margin-top:17px;padding-top:14px;border-top:1px solid #ffffff12}
-    .price{font-size:16px;color:#ffe1a0}
-    .price small{font-size:10px;color:#9da1ad}
-    .buy{padding:10px 14px;font-size:11px;white-space:nowrap}
-    .empty{border:1px dashed #ffffff24;background:#ffffff04;border-radius:20px;padding:55px 20px;font-size:13px;line-height:2}
-    footer{margin-top:25px;padding:30px 0 38px;border-top:1px solid #ffffff12;background:linear-gradient(180deg,transparent,#12141b88);font-size:12px}
-    .footer-row{align-items:center;line-height:2.1}
-    .overlay{padding:20px;background:#030408d9;backdrop-filter:blur(14px)}
-    .dialog{width:min(460px,100%);border:1px solid #e8bd6740;border-radius:24px;padding:27px;background:linear-gradient(145deg,#1c202a,#101219);box-shadow:0 28px 100px #000c;text-align:center}
-    .dialog-icon{width:62px;height:62px;display:grid;place-items:center;margin:0 auto 15px;border-radius:19px;background:#e8bd6715;border:1px solid #e8bd6733;font-size:29px}
-    .dialog h3{font-size:21px;font-weight:900;line-height:1.6}
-    .dialog p{font-size:13px;line-height:2.15;color:#c1c3cc}
-    .dialog-actions{gap:10px}
-    .dialog-actions button{min-height:43px}
-    .dashboard-dialog{width:min(850px,100%);max-height:min(88vh,900px);padding:26px;text-align:right}
-    .admin-dialog{width:min(980px,100%)}
-    .panel-top{align-items:center;border-bottom:1px solid #ffffff12;padding-bottom:18px}
-    .panel-top h3{font-size:25px;font-weight:900;margin:9px 0 3px}
-    .panel-top p{font-size:12px}
-    .dash-stats{gap:12px;margin:20px 0 25px}
-    .dash-stat{border:1px solid #ffffff14;border-radius:17px;padding:17px;background:linear-gradient(145deg,#20242e,#141720)}
-    .dash-stat b{font-size:21px;color:#ffe1a0}
-    .dash-stat span{font-size:11px;line-height:1.8}
-    .dashboard-dialog h4{font-size:15px;font-weight:800;margin:23px 0 12px}
-    .dash-row{border:1px solid #ffffff12;border-radius:15px;padding:15px;background:#ffffff05}
-    .dash-row strong{font-size:13px;font-weight:800}
-    .dash-row small{font-size:11px;line-height:2;color:#aeb1bb}
-    .dash-actions{gap:7px}
-    .dash-actions button{border-radius:10px}
-    .admin-tabs{padding:5px;border:1px solid #ffffff12;background:#090b10;border-radius:15px}
-    .admin-tabs .tab{flex:1}
-    .status{font-size:12px;line-height:1.8;color:#d9bd82}
-    @media(max-width:760px){
-      .shell{width:calc(100% - 26px)}
-      header{height:70px}
-      .hero{grid-template-columns:1fr;margin:18px auto 36px;padding:24px 20px;gap:2px;border-radius:25px;min-height:unset}
-      .hero-art{grid-row:1;min-height:190px}.hero-copy{grid-row:2}
-      .orb{width:190px}.orb span{font-size:82px}
-      h1{font-size:clamp(34px,9vw,48px);margin:14px 0 10px}
-      .hero p{font-size:13px;line-height:2.1}
-      .trust-row{margin-top:18px}.trust-row span{font-size:10px}
-      .section-head h2{font-size:22px}
-      .grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:11px}
-      .product-img{height:145px}.product-body{padding:13px}
-      .product h3{font-size:13px;white-space:normal;min-height:42px}
-      .desc{font-size:11px;min-height:42px}
-      .product-foot{align-items:stretch;flex-direction:column;gap:11px}
-      .buy{width:100%;min-height:40px}
-      .toolbar{padding:9px}.search{max-width:none;min-width:100%;order:2}
-      .tabs{width:100%;display:grid;grid-template-columns:repeat(3,1fr)}
-      .tab{padding:9px 5px}
-      .dashboard-dialog{padding:17px}
-      .panel-top{align-items:flex-start;flex-direction:column}
-      .panel-top>div:last-child{width:100%;flex-wrap:wrap}
-      .dash-stats{grid-template-columns:repeat(2,minmax(0,1fr))}
-      .dash-row{align-items:flex-start;flex-direction:column}
-      .dash-actions{width:100%}.dash-actions button{flex:1}
-    }
-    @media(max-width:420px){
-      .shell{width:calc(100% - 20px)}
-      .brand{font-size:14px;gap:9px}.brand-mark{width:39px;height:39px;border-radius:13px}
-      .brand small{font-size:8px;letter-spacing:1px}
-      .nav-actions{gap:6px}.nav-actions button{padding:9px 10px;font-size:10px}
-      .hero{padding:20px 15px}.hero-art{min-height:165px}
-      .hero-actions{display:grid;grid-template-columns:1fr 1fr}.hero-actions button{padding:10px 8px;font-size:11px}
-      .trust-row{gap:6px}.trust-row span{padding:7px 8px}
-      .grid{gap:9px}.product-img{height:118px}
-      .product-body{padding:10px}.product h3{font-size:12px}
-      .price{font-size:14px}.buy{font-size:10px}
-      .section-head{align-items:flex-start;flex-direction:column}
-      .dialog{padding:21px 17px}
-    }
-    @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation:none!important;transition:none!important}}
-
-
-    /* Final art direction: editorial luxury, no oversized orb */
-    .hero{grid-template-columns:1.04fr .96fr;min-height:440px;background:linear-gradient(112deg,#121721 0%,#171923 48%,#251c16 100%);border-color:#d6b36a3d}
-    .hero-art{min-height:330px;position:relative;isolation:isolate;display:block}
-    .showcase-glow{position:absolute;width:74%;height:72%;left:13%;top:14%;background:radial-gradient(ellipse,#c99a4930,transparent 68%);filter:blur(16px);z-index:-1}
-    .showcase-card{position:absolute;display:flex;flex-direction:column;justify-content:flex-end;overflow:hidden;border:1px solid #f4d28b44;box-shadow:0 28px 55px #0008,inset 0 1px #fff2}
-    .stars-card{width:238px;height:292px;left:13%;top:7%;padding:22px;border-radius:26px;transform:rotate(-7deg);background:linear-gradient(155deg,#313747,#171b26 58%,#38291b)}
-    .stars-card:before{content:"";position:absolute;width:220px;height:220px;right:-90px;top:-85px;border:1px solid #f5d28b2e;border-radius:50%;box-shadow:0 0 0 25px #f5d28b08,0 0 0 50px #f5d28b06}
-    .stars-emblem{position:absolute;top:24px;left:50%;transform:translateX(-50%);width:116px;height:116px;display:grid;place-items:center;border-radius:34px;background:linear-gradient(145deg,#fff0bd,#e2ad4e 58%,#956027);color:#38240b;font-size:76px;text-shadow:0 3px 0 #fff7c8,0 12px 20px #0008;box-shadow:0 18px 34px #0007,inset 0 2px #fff9}
-    .stars-card small,.gift-card small{font:800 9px Arial,sans-serif;letter-spacing:2px;color:#d7c49e}
-    .stars-card strong{font:900 34px Arial,sans-serif;color:#fff0c8;line-height:1.2;margin-top:8px}.stars-card strong i{font-size:13px;font-style:normal;color:#d5b879;letter-spacing:2px}
-    .showcase-mini{font:700 8px Arial,sans-serif;letter-spacing:1.2px;color:#8f95a4;margin-top:8px}
-    .gift-card{width:164px;height:190px;right:4%;bottom:3%;padding:17px;border-radius:23px;transform:rotate(8deg);background:linear-gradient(145deg,#5b3e31,#2a1c1c 72%);z-index:2}
-    .gift-card:before{content:"";position:absolute;inset:0;background:linear-gradient(135deg,#fff2,transparent 42%);pointer-events:none}
-    .gift-ribbon{position:absolute;top:0;bottom:0;left:43%;width:18%;background:linear-gradient(90deg,#a87834,#f0ce82,#a87834);opacity:.85}
-    .gift-card:after{content:"";position:absolute;left:0;right:0;top:33%;height:17%;background:linear-gradient(#a87834,#f0ce82,#a87834);opacity:.85}
-    .showcase-icon{position:relative;z-index:1;font-size:51px;margin-bottom:auto;filter:drop-shadow(0 10px 12px #0008)}
-    .gift-card small,.gift-card strong{position:relative;z-index:1;text-shadow:0 2px 6px #000}
-    .gift-card strong{font-size:17px;color:#fff0d3;margin-top:4px}
-    .showcase-chip{position:absolute;z-index:3;border:1px solid #f4d28b44;border-radius:12px;background:#111722eF;color:#f5dba5;box-shadow:0 12px 30px #0006;font:800 9px Arial,sans-serif;letter-spacing:1.4px;padding:10px 13px}
-    .chip-top{right:1%;top:5%}.chip-bottom{left:2%;bottom:4%;font-size:15px;letter-spacing:0}.chip-bottom b{color:#eac16e}
-    .hero:before{display:none}
-    .gold-btn,.buy{background:linear-gradient(130deg,#ffe8b0,#dcae58 55%,#a97835);border:1px solid #ffe6ad;color:#241809;box-shadow:0 9px 22px #bd8c3d28}
-    .ghost{background:linear-gradient(145deg,#202632,#151a23);border-color:#ffffff20}
-    .ghost:hover{background:#292f3b;border-color:#d8b36c}
-    .tab{background:#171d28;border-color:#ffffff18}.tab.active{background:linear-gradient(130deg,#594323,#2e261b);border-color:#e4bd70;color:#ffe8b5}
-    .product{background:linear-gradient(155deg,#202633,#141923 72%);border-color:#ffffff19}
-    .product-img{background:linear-gradient(145deg,#33303a,#191e29);height:178px}
-    .product-placeholder{width:74px;height:74px;display:grid;place-items:center;border-radius:24px;background:linear-gradient(145deg,#f8dda0,#b47b35);color:#24190b;font-size:39px;box-shadow:0 15px 32px #0006}
-    .product .tag{background:#d9ad5b17;border-color:#d9ad5b45;color:#f2d18f}
-    .product-foot{border-color:#ffffff15}
-    .buy{border-radius:12px;min-height:42px}
-    .dashboard-dialog,.dialog{background:linear-gradient(145deg,#202633,#111620);border-color:#d6b36a55}
-    .dash-stat{background:linear-gradient(145deg,#262d3a,#171d27);border-color:#ffffff17}
-    .dash-row{background:#171e29;border-color:#ffffff16}
-    .small-btn{background:#222a36;border-color:#ffffff20}.small-btn:hover{border-color:#e0bb70;background:#3a3021}
-    @media(max-width:760px){.hero{grid-template-columns:1fr;min-height:unset}.hero-art{min-height:285px;grid-row:1}.hero-copy{grid-row:2}.stars-card{width:205px;height:250px;left:16%;top:8%}.stars-emblem{width:94px;height:94px;font-size:62px}.gift-card{width:140px;height:160px;right:3%;bottom:0}.chip-top{right:0;top:2%}.chip-bottom{left:0;bottom:0}}
-    @media(max-width:420px){.hero-art{min-height:250px}.stars-card{width:178px;height:225px;left:14%;padding:17px}.stars-emblem{width:82px;height:82px;font-size:54px}.stars-card strong{font-size:28px}.gift-card{width:120px;height:142px;padding:13px}.gift-card .showcase-icon{font-size:38px}.showcase-chip{font-size:8px;padding:8px}.chip-bottom{font-size:13px}}
-
-
-    /* Dedicated product detail pages */
-    .product-page{padding:28px 0 56px;min-height:62vh}
-    .product-page.hidden{display:none!important}
-    .detail-back{display:inline-flex;align-items:center;gap:9px;margin:0 0 18px;padding:10px 15px;border:1px solid #ffffff20;border-radius:12px;background:#ffffff08;color:#eee9dd;font-family:inherit;font-size:12px;font-weight:700}
-    .detail-crumb{display:flex;align-items:center;gap:8px;color:#969baa;font-size:11px;margin:0 0 16px}
-    .detail-layout{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr);gap:22px;align-items:start}
-    .detail-gallery,.detail-summary{border:1px solid #ffffff18;border-radius:25px;background:linear-gradient(145deg,#202633,#111620);box-shadow:0 20px 55px #0005;overflow:hidden}
-    .detail-gallery{padding:12px}
-    .detail-main-image{width:100%;aspect-ratio:1/1;display:grid;place-items:center;overflow:hidden;border-radius:17px;background:radial-gradient(circle at 50% 35%,#554326,#171923 72%)}
-    .detail-main-image img{width:100%;height:100%;object-fit:contain;display:block}
-    .detail-main-image .product-placeholder{width:100px;height:100px;font-size:54px}
-    .detail-gallery-note{padding:12px 8px 3px;color:#9da3b0;font-size:11px;line-height:1.9}
-    .detail-summary{padding:clamp(20px,3vw,32px)}
-    .detail-summary h1{font-size:clamp(25px,3vw,35px);line-height:1.55;margin:14px 0 8px;letter-spacing:0;color:#fff4dc;overflow-wrap:anywhere}
-    .detail-subtitle{color:#aeb3c0;font-size:13px;line-height:2;margin:0 0 22px;white-space:pre-line;overflow-wrap:anywhere}
-    .detail-price-box{padding:17px 18px;margin:20px 0;border:1px solid #e8bd6740;border-radius:17px;background:linear-gradient(120deg,#e8bd6718,#ffffff05)}
-    .detail-price-label{display:block;color:#aeb3c0;font-size:11px;margin-bottom:5px}
-    .detail-price{font-size:25px;font-weight:900;color:#ffe1a0;line-height:1.7}
-    .detail-price small{font-size:12px;color:#b9ad91;font-weight:600}
-    .detail-specs{display:grid;gap:10px;margin:18px 0}
-    .detail-spec{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 14px;border:1px solid #ffffff12;border-radius:13px;background:#ffffff06;font-size:12px}
-    .detail-spec span{color:#9fa5b2}.detail-spec strong{color:#f3e7cf;text-align:left}
-    .detail-description{padding-top:17px;border-top:1px solid #ffffff14;color:#c5c8d0;font-size:13px;line-height:2.2;white-space:pre-line;overflow-wrap:anywhere}
-    .detail-actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:22px}
-    .detail-actions button{min-height:48px}
-    .detail-order-note{font-size:10px;color:#9298a6;line-height:1.9;margin:13px 0 0}
-    @media(max-width:760px){.product-page{padding:17px 0 36px}.detail-layout{grid-template-columns:1fr;gap:13px}.detail-gallery{padding:9px}.detail-main-image{aspect-ratio:1.08/1}.detail-summary{padding:20px}.detail-summary h1{font-size:25px}.detail-price{font-size:23px}}
-    @media(max-width:390px){.detail-actions{grid-template-columns:1fr}.detail-spec{align-items:flex-start}}
-  </style>
-  <link rel="stylesheet" href="./assets/storefront.css?v=1">
-</head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#090909"><meta name="description" content="ALI STARS؛ فروشگاه تخصصی تلگرام استارز و گیفت‌های تلگرام">
+<title>ALI STARS | فروشگاه پریمیوم تلگرام</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+:root{color-scheme:dark;--bg:#090909;--surface:#121212;--surface2:#191919;--gold:#e8bd67;--gold2:#ffe6a4;--text:#f7f4ed;--muted:#a5a19a;--line:#ffffff16;--radius:22px}
+*{box-sizing:border-box}html{scroll-behavior:smooth;scroll-padding-top:95px}body{margin:0;background:radial-gradient(ellipse at 75% -15%,#4b351b55,transparent 42%),radial-gradient(ellipse at 0% 50%,#24201844,transparent 35%),var(--bg);color:var(--text);font-family:Vazirmatn,Tahoma,sans-serif;line-height:1.8}button,input,textarea{font:inherit}button{cursor:pointer}a{color:inherit;text-decoration:none}.shell{width:min(1160px,calc(100% - 40px));margin:auto}.hidden{display:none!important}
+header{height:78px;position:sticky;top:0;z-index:10;background:#090909e8;backdrop-filter:blur(20px);border-bottom:1px solid #e8bd6728}.nav{height:100%;display:flex;align-items:center;justify-content:space-between;gap:15px}.brand{display:flex;align-items:center;gap:12px;font-weight:900;letter-spacing:1px}.brand-mark{width:45px;height:45px;border-radius:15px;display:grid;place-items:center;color:#241707;font-size:25px;background:linear-gradient(145deg,#fff1c6,#e8bd67 55%,#956225);box-shadow:0 8px 28px #d4a84b35}.brand small{display:block;color:#a99468;font:700 9px Arial;letter-spacing:2px}.nav-actions{display:flex;gap:9px;align-items:center}
+.ghost,.gold-btn,.small-btn{border:1px solid #ffffff20;border-radius:13px;padding:11px 16px;color:var(--text);background:#ffffff08;font-weight:700}.gold-btn{color:#211708;border:1px solid #ffe6a4;background:linear-gradient(125deg,#fff0bd,#e8bd67 55%,#b77c31);box-shadow:0 8px 26px #d9aa4a25;font-weight:900}.ghost:hover,.gold-btn:hover{transform:translateY(-2px);border-color:#e8bd67;transition:.2s}
+.hero{margin:30px auto 55px;min-height:405px;padding:clamp(25px,5vw,62px);display:grid;grid-template-columns:1.1fr .9fr;align-items:center;gap:35px;border:1px solid #e8bd6740;border-radius:30px;overflow:hidden;background:linear-gradient(120deg,#1b1b1b 0%,#111 58%,#21190d 100%);box-shadow:0 28px 85px #0008;position:relative}.hero:after{content:"";position:absolute;inset:auto 0 0;height:1px;background:linear-gradient(90deg,transparent,#e8bd67,transparent)}.eyebrow{display:inline-flex;gap:8px;align-items:center;padding:7px 13px;border:1px solid #e8bd6755;border-radius:99px;background:#e8bd6712;color:var(--gold2);font-size:12px;font-weight:700}.hero h1{font-size:clamp(35px,5.5vw,62px);line-height:1.35;margin:20px 0 12px;font-weight:900;letter-spacing:-1.5px}.hero h1 span{color:var(--gold2)}.hero p{color:#c4c0b8;max-width:560px;font-size:14px;line-height:2.2}.hero-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:22px}.hero-art{min-height:270px;display:grid;place-items:center;position:relative}.coin{width:min(270px,65vw);aspect-ratio:1;border-radius:50%;display:grid;place-items:center;background:radial-gradient(circle at 32% 25%,#fff5d5 0,#e9c16d 13%,#a36d29 42%,#292016 70%,#101010 73%);border:1px solid #ffe8ad88;box-shadow:0 0 100px #d6a64a35,inset -15px -18px 30px #0009,0 30px 60px #0008;transform:rotate(-12deg)}.coin span{font-size:112px;color:#2d1e08;text-shadow:0 4px #fff0b5,0 12px 25px #0009}.spark{position:absolute;color:var(--gold2);font-size:25px}.sp1{top:12%;right:12%}.sp2{bottom:12%;left:15%}.trust{display:flex;gap:9px;flex-wrap:wrap;margin-top:25px}.trust span{font-size:11px;color:#c9c4b8;border:1px solid var(--line);border-radius:11px;padding:7px 11px;background:#ffffff07}
+.section-head{display:flex;align-items:end;justify-content:space-between;gap:12px;margin:0 0 20px}.section-head h2{font-size:26px;margin:0 0 3px;font-weight:900}.section-head p{margin:0;color:var(--muted);font-size:12px}.toolbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:11px;border:1px solid var(--line);border-radius:17px;background:#141414;margin-bottom:19px}.tab{border:1px solid #ffffff18;background:#ffffff08;color:#c8c3b9;border-radius:11px;padding:9px 15px;font-size:12px;font-weight:700}.tab.active{background:#e8bd6718;border-color:#e8bd6780;color:var(--gold2)}.search{margin-right:auto;min-width:190px;max-width:310px;flex:1;background:#090909;border:1px solid #ffffff20;border-radius:11px;padding:10px 13px;color:white;outline:none}.search:focus{border-color:var(--gold)}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:17px;margin-bottom:55px}.product{background:linear-gradient(145deg,#1c1c1c,#101010);border:1px solid var(--line);border-radius:20px;overflow:hidden;transition:.22s;cursor:pointer}.product:hover{transform:translateY(-5px);border-color:#e8bd6780;box-shadow:0 22px 50px #0008}.product-img{height:185px;display:grid;place-items:center;overflow:hidden;background:radial-gradient(circle at 50% 30%,#514025,#171717 70%)}.product-img img{width:100%;height:100%;object-fit:cover}.product-placeholder{font-size:62px;filter:drop-shadow(0 10px 16px #0009)}.product-body{padding:17px}.tag{display:inline-block;font:800 9px Arial;letter-spacing:1px;color:var(--gold2);border:1px solid #e8bd6733;background:#e8bd6710;border-radius:7px;padding:5px 8px}.product h3{font-size:15px;margin:11px 0 5px}.desc{font-size:11px;color:var(--muted);line-height:1.9;min-height:42px}.product-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;border-top:1px solid var(--line);padding-top:13px;margin-top:14px}.price{color:var(--gold2);font-weight:900;font-size:15px}.price small{font-size:10px;color:var(--muted)}.buy{background:linear-gradient(125deg,#ffedbd,#e8bd67,#b77c31);border:0;border-radius:10px;color:#211708;padding:9px 13px;font-size:11px;font-weight:900}.empty{grid-column:1/-1;text-align:center;padding:45px 15px;border:1px dashed #ffffff2a;border-radius:18px;color:var(--muted)}
+.benefits{display:grid;grid-template-columns:repeat(3,1fr);gap:13px;margin:15px 0 65px}.benefit{border:1px solid var(--line);background:linear-gradient(145deg,#171717,#101010);border-radius:17px;padding:19px}.benefit b{display:block;color:var(--gold2);margin-bottom:5px}.benefit p{font-size:11px;color:var(--muted);margin:0}
+footer{border-top:1px solid var(--line);padding:25px 0 35px;color:var(--muted);font-size:11px}.footer-row{display:flex;justify-content:space-between;gap:15px;flex-wrap:wrap}
+.overlay{position:fixed;inset:0;z-index:30;background:#000d;backdrop-filter:blur(9px);display:none;align-items:center;justify-content:center;padding:16px}.overlay.show{display:flex}.dialog{width:min(460px,100%);max-height:88vh;overflow:auto;background:linear-gradient(145deg,#1c1c1c,#101010);border:1px solid #e8bd6755;border-radius:22px;padding:23px;text-align:center;box-shadow:0 25px 90px #000b}.dialog-icon{font-size:40px}.dialog h3{margin:5px 0 8px}.dialog p{white-space:pre-wrap;color:#bbb6ac;font-size:12px;line-height:2}.dialog-actions{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}.dialog-actions button{flex:1;min-width:110px}.status{font-size:11px;color:var(--muted);min-height:20px;margin:0 0 12px}
+.dashboard-dialog{width:min(850px,100%);max-height:88vh;overflow:auto;text-align:right}.panel-top{display:flex;justify-content:space-between;gap:12px}.panel-top h3{margin:0}.panel-top p{color:var(--muted);font-size:12px}.dash-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin:15px 0}.dash-stat{padding:13px;border:1px solid var(--line);border-radius:13px;background:#ffffff07}.dash-stat b{display:block;color:var(--gold2);font-size:19px}.dash-stat span,.dash-row small{font-size:11px;color:var(--muted)}.dash-list{display:grid;gap:9px}.dash-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px;border:1px solid var(--line);border-radius:12px;background:#ffffff06}.dash-row strong{display:block}.dash-actions{display:flex;gap:6px;flex-wrap:wrap}.small-btn{font-size:11px;padding:7px 10px}.admin-tabs{display:flex;gap:7px;flex-wrap:wrap;margin:15px 0}.empty-dash{padding:24px;text-align:center;color:var(--muted);border:1px dashed var(--line);border-radius:12px}
+.detail-back{border:1px solid var(--line);background:#ffffff08;color:white;border-radius:12px;padding:10px 15px;margin:22px 0}.detail-crumb{color:var(--muted);font-size:12px;margin-bottom:20px}.detail-layout{display:grid;grid-template-columns:1fr 1fr;gap:22px}.detail-gallery,.detail-summary{border:1px solid var(--line);border-radius:22px;background:#141414;padding:20px}.detail-main-image{height:340px;display:grid;place-items:center;background:radial-gradient(circle,#49371c,#111);border-radius:16px;overflow:hidden}.detail-main-image img{width:100%;height:100%;object-fit:cover}.detail-gallery-note,.detail-subtitle,.detail-order-note{font-size:11px;color:var(--muted);line-height:2}.detail-summary h1{font-size:28px}.detail-price-box{padding:15px;border:1px solid #e8bd6740;border-radius:14px;background:#e8bd670b;margin:18px 0}.detail-price-label{font-size:11px;color:var(--muted)}.detail-price{font-size:25px;color:var(--gold2);font-weight:900}.detail-price small{font-size:11px}.detail-spec{display:flex;justify-content:space-between;padding:9px 0;border-bottom:1px solid var(--line);font-size:12px}.detail-description{font-size:12px;color:#c9c4b9;margin:15px 0}.detail-actions{display:flex;gap:8px;flex-wrap:wrap}
+@media(max-width:760px){.shell{width:calc(100% - 24px)}header{height:68px}.hero{grid-template-columns:1fr;margin:17px auto 38px;padding:22px 18px;gap:0}.hero-art{min-height:185px;grid-row:1}.coin{width:185px}.coin span{font-size:78px}.hero-copy{grid-row:2}.grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.product-img{height:135px}.product-body{padding:12px}.product-foot{align-items:flex-start;flex-direction:column}.buy{width:100%}.benefits{grid-template-columns:1fr}.detail-layout{grid-template-columns:1fr}.detail-main-image{height:240px}}
+@media(max-width:430px){.shell{width:calc(100% - 20px)}.brand{font-size:13px}.brand-mark{width:38px;height:38px}.nav-actions{gap:5px}.nav-actions button{padding:8px 9px;font-size:10px}.hero{padding:17px 14px}.hero h1{font-size:34px}.grid{gap:8px}.product-img{height:115px}.product-body{padding:10px}.product h3{font-size:12px}.dash-stats{grid-template-columns:repeat(2,1fr)}.dash-row{align-items:flex-start;flex-direction:column}}
+@media(prefers-reduced-motion:reduce){*,*:before,*:after{scroll-behavior:auto!important;animation:none!important;transition:none!important}}
+</style></head>
 <body>
-<header><div class="shell nav">
-  <a class="brand" href="#"><span class="brand-mark">★</span><span>ALI STARS<small>TELEGRAM DIGITAL STORE</small></span></a>
-  <div class="nav-actions"><button class="ghost" id="accountBtn">حساب من</button><button class="ghost hidden" id="adminBtn">مدیریت</button><button class="gold-btn" id="openBotBtn">ورود / حساب کاربری</button></div>
-</div></header>
+<header><div class="shell nav"><a class="brand" href="#"><span class="brand-mark">★</span><span>ALI STARS<small>PREMIUM TELEGRAM STORE</small></span></a><div class="nav-actions"><button class="ghost" id="accountBtn">حساب کاربری</button><button class="ghost hidden" id="adminBtn">مدیریت</button><button class="gold-btn" id="openBotBtn">ورود با تلگرام</button></div></div></header>
 <main class="shell" id="mainContent">
-  <section class="hero">
-    <div class="hero-copy">
-      <div class="eyebrow">✦ فروشگاه تخصصی استارز و گیفت تلگرام</div>
-      <h1>دنیای تلگرام،<br><span>درخشان‌تر از همیشه.</span></h1>
-      <p>استارز و گیفت‌های تلگرام را با جزئیات روشن و قیمت مشخص ببین. محصول دلخواهت را انتخاب کن و سفارش را در چند مرحله ساده ثبت و پیگیری کن.</p>
-      <div class="hero-actions"><button class="gold-btn" id="browseBtn">مشاهده محصولات <span>←</span></button><button class="ghost" id="channelBtn">عضویت در کانال</button></div>
-      <div class="trust-row"><span>✦ قیمت مشخص پیش از سفارش</span><span>✦ پیگیری از طریق ربات</span><span>✦ بررسی سفارش توسط پشتیبانی</span></div>
-    </div>
-    <div class="hero-art" aria-label="نمایش محصولات استارز و گیفت">
-      <div class="showcase-glow"></div>
-      <div class="showcase-card gift-card"><div class="gift-ribbon"></div><span class="showcase-icon">🎁</span><small>TELEGRAM GIFTS</small><strong>هدیه‌های خاص</strong></div>
-      <div class="showcase-card stars-card"><div class="stars-emblem">✦</div><small>TELEGRAM STARS</small><strong>50 <i>STARS</i></strong><span class="showcase-mini">DIGITAL • INSTANT ORDER</span></div>
-      <div class="showcase-chip chip-top">✧  PREMIUM STORE</div><div class="showcase-chip chip-bottom">100 <b>✦</b></div>
-    </div>
-  </section>
-  <section id="catalog">
-    <div class="section-head"><div><h2>محصولات منتخب</h2><p>بسته‌های فعال استارز و گیفت؛ جزئیات و قیمت را بررسی کن.</p></div><span class="eyebrow" id="countLabel">در حال بارگذاری</span></div>
-    <div class="toolbar"><div class="tabs"><button class="tab active" data-filter="all">همه محصولات</button><button class="tab" data-filter="stars">⭐ استارز</button><button class="tab" data-filter="gift">🎁 گیفت</button></div><input id="search" class="search" placeholder="جست‌وجوی محصول..." aria-label="جست‌وجوی محصول"></div>
-    <div class="status" id="status"></div>
-    <div class="grid" id="products"><div class="empty">در حال آماده‌سازی فروشگاه...</div></div>
-  </section>
-</main>
-<section class="shell product-page hidden" id="productPage" aria-live="polite"></section>
-<footer><div class="shell footer-row"><span>© ALI STARS — فروشگاه Telegram Stars & Gifts</span><span>برای ثبت و پیگیری سفارش، از ربات رسمی ALI STARS استفاده کن.</span></div></footer>
-
-<div class="overlay" id="gate">
-  <div class="dialog"><div class="dialog-icon">📢</div><h3 id="gateTitle">عضویت در کانال الزامی است</h3><p id="gateText">برای ادامه، ابتدا عضو کانال رسمی ALI STARS شو و سپس دکمهٔ بررسی عضویت را بزن.</p><div class="dialog-actions"><button class="gold-btn" id="joinBtn">عضویت در کانال</button><button class="ghost" id="checkBtn">بررسی عضویت</button></div></div>
-</div>
-<div class="overlay" id="modal">
-  <div class="dialog"><div class="dialog-icon" id="modalIcon">✨</div><h3 id="modalTitle">جزئیات محصول</h3><p id="modalText"></p><div class="dialog-actions" id="modalActions"></div></div>
-</div>
-
-<div class="overlay" id="accountPanel">
-  <div class="dialog dashboard-dialog">
-    <div class="panel-top"><div><span class="tag">MY ACCOUNT</span><h3>حساب کاربری</h3><p id="accountName">اطلاعات حساب در حال بارگذاری است...</p></div><div class="dash-actions"><button class="ghost small-btn" id="switchAccountBtn">تغییر حساب</button><button class="ghost small-btn" id="accountLogoutBtn">خروج</button><button class="ghost small-btn" data-close="accountPanel">بستن</button></div></div>
-    <div class="dash-stats" id="accountStats"></div><h4>سفارش‌های اخیر</h4><div id="accountOrders" class="dash-list"></div>
-  </div>
-</div>
-<div class="overlay" id="adminPanel">
-  <div class="dialog dashboard-dialog admin-dialog">
-    <div class="panel-top"><div><span class="tag">ALI STARS CONTROL</span><h3>پنل مدیریت</h3><p>مدیریت سفارش‌ها، محصولات و کاربران</p></div><div class="dash-actions"><button class="gold-btn small-btn" id="addProductBtn">افزودن محصول</button><button class="ghost small-btn" id="broadcastBtn">ارسال اطلاعیه</button><button class="ghost small-btn" id="logoutBtn">خروج</button><button class="ghost small-btn" data-close="adminPanel">بستن</button></div></div>
-    <div class="dash-stats" id="adminStats"></div>
-    <div class="admin-tabs"><button class="tab active" data-admin-tab="orders">سفارش‌ها</button><button class="tab" data-admin-tab="products">محصولات</button><button class="tab" data-admin-tab="users">کاربران</button><button class="tab" data-admin-tab="payment">پرداخت</button></div>
-    <div id="adminContent" class="dash-list"></div>
-  </div>
-</div>
+<section class="hero"><div class="hero-copy"><span class="eyebrow">✦ فروشگاه تخصصی تلگرام</span><h1>دنیای استارز و گیفت<br><span>با امضای ALI STARS</span></h1><p>استارز و گیفت‌های تلگرام را با تجربه‌ای ساده، شفاف و حرفه‌ای انتخاب کن. محصولت را ببین، سفارش بده و وضعیت خریدت را پیگیری کن.</p><div class="hero-actions"><button class="gold-btn" id="browseBtn">مشاهده محصولات</button><button class="ghost" id="channelBtn">کانال تلگرام ↗</button></div><div class="trust"><span>✦ تجربه خرید ساده</span><span>◈ پشتیبانی تلگرامی</span><span>◇ بررسی سفارش</span></div></div><div class="hero-art"><span class="spark sp1">✧</span><div class="coin"><span>★</span></div><span class="spark sp2">✦</span></div></section>
+<section id="catalog"><div class="section-head"><div><h2>محصولات فروشگاه</h2><p>انتخابی درخشان برای حساب تلگرام تو</p></div><span id="countLabel" class="price">۰ محصول</span></div>
+<div class="toolbar"><div class="tabs"><button class="tab active" data-filter="all">همه محصولات</button><button class="tab" data-filter="stars">⭐ استارز</button><button class="tab" data-filter="gift">🎁 گیفت‌ها</button></div><input id="search" class="search" placeholder="جست‌وجوی محصول..." aria-label="جست‌وجوی محصول"></div>
+<div id="status" class="status"></div><div id="products" class="grid"><div class="empty">در حال آماده‌سازی فروشگاه...</div></div></section>
+<section class="benefits"><article class="benefit"><b>✦ انتخاب شفاف</b><p>مشاهده مشخصات و قیمت پیش از ثبت سفارش.</p></article><article class="benefit"><b>◈ پیگیری سفارش</b><p>ارسال رسید و مشاهده وضعیت سفارش از حساب کاربری.</p></article><article class="benefit"><b>◇ ارتباط تلگرامی</b><p>ورود و ارتباط با فروشگاه از مسیر تلگرام.</p></article></section>
+</main><section class="shell hidden" id="productPage"></section>
+<footer><div class="shell footer-row"><div><b style="color:#ffe2a0">ALI STARS</b><div>فروشگاه پریمیوم Telegram Stars & Gifts</div></div><div><a href="https://t.me/stars_gift_iran" target="_blank" rel="noopener">کانال رسمی تلگرام ↗</a><div>© ALI STARS — تمامی حقوق محفوظ است.</div></div></div></footer>
+<div class="overlay" id="modal"><div class="dialog"><div class="dialog-icon" id="modalIcon">✦</div><h3 id="modalTitle"></h3><p id="modalText"></p><div class="dialog-actions" id="modalActions"></div></div></div>
+<div class="overlay" id="gate"><div class="dialog"><div class="dialog-icon">🔒</div><h3 id="gateTitle">ورود</h3><p id="gateText"></p><div class="dialog-actions"><button class="gold-btn" id="joinBtn">عضویت در کانال</button><button class="ghost" id="checkBtn">بررسی عضویت</button></div></div></div>
+<div class="overlay" id="accountPanel"><div class="dialog dashboard-dialog"><div class="panel-top"><div><h3>حساب کاربری</h3><p id="accountName"></p></div><button class="ghost" data-close="accountPanel">بستن</button></div><div id="accountStats" class="dash-stats"></div><h4>سفارش‌های من</h4><div id="accountOrders" class="dash-list"></div><div class="dialog-actions" style="margin-top:18px"><button class="ghost" id="ordersBtn">به‌روزرسانی سفارش‌ها</button><button class="ghost" id="switchAccountBtn">خروج از حساب</button><button class="ghost" id="accountLogoutBtn">خروج</button></div></div></div>
+<div class="overlay" id="adminPanel"><div class="dialog dashboard-dialog admin-dialog"><div class="panel-top"><div><h3>پنل مدیریت ALI STARS</h3><p>مدیریت فروشگاه و سفارش‌ها</p></div><button class="ghost" data-close="adminPanel">بستن</button></div><div id="adminStats" class="dash-stats"></div><div class="admin-tabs"><button class="tab active" data-admin-tab="orders">سفارش‌ها</button><button class="tab" data-admin-tab="products">محصولات</button><button class="tab" data-admin-tab="users">کاربران</button><button class="tab" data-admin-tab="payment">پرداخت</button><button class="tab" id="addProductBtn">افزودن محصول +</button><button class="tab" id="broadcastBtn">ارسال اطلاعیه</button><button class="tab" id="logoutBtn">خروج مدیر</button></div><div id="adminContent" class="dash-list"></div></div></div>
 <script>
 (() => {
   const API = "https://ali-stars-bot.seiedh51214.workers.dev";
@@ -615,3 +320,4 @@
 </script>
 </body>
 </html>
+</body></html>
