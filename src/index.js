@@ -1158,6 +1158,6 @@ async function handleCallback(q, env) {
     await sendSticker(env, u.telegram_id, action === "approve" ? "payment_approved" : "payment_rejected");
     await msg(env, u.telegram_id, action === "approve" ? `پرداخت سفارش #${oid} تأیید شد؛ منتظر تحویل مدیر باش. ✅` : `رسید سفارش #${oid} تأیید نشد؛ با پشتیبانی تماس بگیر.`);
     await msg(env, chat, action === "approve" ? "رسید تأیید شد و وضعیت سفارش در سایت نیز به‌روزرسانی شد. ✅" : "رسید رد شد و وضعیت سفارش در سایت نیز به‌روزرسانی شد.");
-    return adminOrdersAgain(chat,env);
+    return msg(env,chat,action === "approve" ? "رسید تأیید شد و وضعیت سفارش در سایت نیز به‌روزرسانی شد. ✅" : "رسید رد شد و وضعیت سفارش در سایت نیز به‌روزرسانی شد.",{inline_keyboard:[[ {text:"↻ مشاهده سفارش‌ها",callback_data:"admin:orders"} ],[{text:"⚙️ پنل مدیریت",callback_data:"admin:home"}]]});
   }
 }
