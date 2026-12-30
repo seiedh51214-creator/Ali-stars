@@ -143,7 +143,7 @@ async function isChannelMember(env, telegramId) {
   }
 }
 async function showJoinPrompt(env, chat) {
-  return sendRichMessage(env, chat, "برای استفاده از ربات و فروشگاه ALI STARS ابتدا باید عضو کانال رسمی ما شوی. پس از عضویت، دکمهٔ بررسی عضویت را بزن.", {
+  return sendRichMessage(env, chat, "برای استفاده از ربات ALI STARS ابتدا باید عضو کانال رسمی ما شوی. پس از عضویت، دکمهٔ بررسی عضویت را بزن.", {
     inline_keyboard: [
       [{ text: "📢 عضویت در کانال", url: CHANNEL_URL }],
       [{ text: "🔄 بررسی عضویت", callback_data: "channel:check" }]
@@ -489,7 +489,7 @@ export default {
         try { const response = await fetch("https://api.telegram.org/bot" + env.BOT_TOKEN + "/getMe"); const result = await response.json(); telegram = response.ok && result.ok === true; } catch (error) { console.error("health Telegram check failed", String(error)); }
       }
       const ok = database && telegram;
-      return Response.json({ ok, service: "ALI STARS", database, telegram, channelGate: REQUIRED_CHANNEL }, { status: ok ? 200 : 503, headers: apiCors(req) });
+      return Response.json({ ok, service: "ALI STARS", database, telegram, botChannelGate: REQUIRED_CHANNEL }, { status: ok ? 200 : 503, headers: apiCors(req) });
     }
     if (u.pathname.startsWith("/api/")) {
       if (!env.DB || !env.BOT_TOKEN) return apiJson(req, { ok: false, error: "API configuration missing" }, 503);
