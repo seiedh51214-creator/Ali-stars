@@ -208,6 +208,8 @@ async function ensureCommerceColumns(env) {
   await ensureColumn(env,"orders","support_phone","TEXT");
   await ensureColumn(env,"orders","subtotal_toman","INTEGER NOT NULL DEFAULT 0");
   await ensureColumn(env,"orders","discount_toman","INTEGER NOT NULL DEFAULT 0");
+  await ensureColumn(env,"orders","archived_at","TEXT");
+  await ensureColumn(env,"orders","customer_hidden_at","TEXT");
 }
 async function loyaltyDiscount(env,userId,subtotal) { const row=await env.DB.prepare("SELECT COALESCE(SUM(total_toman),0) AS spent FROM orders WHERE user_id=? AND status IN ('approved','fulfilled')").bind(userId).first(); const spent=Number(row?.spent||0); const eligible=spent>1000000; return {spent,eligible,discount:eligible?Math.floor(Number(subtotal)*3/100):0}; }
 
@@ -410,8 +412,26 @@ async function handleApi(request, env, url) {
       return apiJson(request,{ok:true,stats:{products:products?.n||0,users:users?.n||0,orders:orders?.n||0,pending:pending?.n||0,revenue:revenue?.n||0}});
     }
     if (path === "/api/admin/orders" && request.method === "GET") {
-      const r=await env.DB.prepare("SELECT o.id,o.status,o.total_toman,o.subtotal_toman,o.discount_toman,o.created_at,o.gift_username,o.gift_telegram_id,o.support_phone,u.telegram_id,u.username,u.first_name,(SELECT json_group_array(json_object('title',i.product_title_snapshot,'quantity',i.quantity,'unit_price_toman',i.unit_price_toman)) FROM order_items i WHERE i.order_id=o.id) AS items_json,EXISTS(SELECT 1 FROM payment_submissions ps WHERE ps.order_id=o.id) AS has_receipt FROM orders o JOIN users u ON u.id=o.user_id ORDER BY o.id DESC LIMIT 100").all();
-      return apiJson(request,{ok:true,orders:(r.results||[]).map(o=>({...o,items:JSON.parse(o.items_json||"[]")}))});
+      await ensureCommerceColumns(env);
+      const view=url.searchParams.get("view")==="archived"?"archived":"active";
+      const r=await env.DB.prepare("SELECT o.id,o.status,o.total_toman,o.subtotal_toman,o.discount_toman,o.created_at,o.archived_at,o.gift_username,o.gift_telegram_id,o.support_phone,u.telegram_id,u.username,u.first_name,(SELECT json_group_array(json_object('title',i.product_title_snapshot,'quantity',i.unit_price_toman,'quantity',i.quantity)) FROM order_items i WHERE i.order_id=o.id) AS items_json,EXISTS(SELECT 1 FROM payment_submissions ps WHERE ps.order_id=o.id) AS has_receipt FROM orders o JOIN users u ON u.id=o.user_id WHERE ((?='archived' AND o.archived_at IS NOT NULL) OR (?='active' AND o.archived_at IS NULL)) ORDER BY o.id DESC LIMIT 200").bind(view,view).all();
+      return apiJson(request,{ok:true,view,orders:(r.results||[]).map(o=>({...o,items:JSON.parse(o.items_json||"[]")}))});
+    }
+    if (path === "/api/admin/order-archive" && request.method === "POST") {
+      await ensureCommerceColumns(env);
+      let b;try{b=await request.json()}catch{return apiJson(request,{ok:false,error:"درخواست نامعتبر است."},400)}
+      const id=Number(b.id),action=String(b.action||"archive");
+      if(!Number.isSafeInteger(id)||id<1||!["archive","restore"].includes(action))return apiJson(request,{ok:false,error:"درخواست بایگانی معتبر نیست."},400);
+      const order=await env.DB.prepare("SELECT id,status,archived_at FROM orders WHERE id=?").bind(id).first();
+      if(!order)return apiJson(request,{ok:false,error:"سفارش پیدا نشد."},404);
+      if(action==="archive"&&!["fulfilled","cancelled"].includes(order.status))return apiJson(request,{ok:false,error:"فقط سفارش‌های تحویل‌شده یا لغوشده قابل بایگانی هستند."},409);
+      if(action==="archive"&&order.archived_at)return apiJson(request,{ok:false,error:"این سفارش قبلاً بایگانی شده است."},409);
+      if(action==="restore"&&!order.archived_at)return apiJson(request,{ok:false,error:"این سفارش در بایگانی نیست."},409);
+      await env.DB.batch([
+        env.DB.prepare("UPDATE orders SET archived_at=? WHERE id=?").bind(action==="archive"?new Date().toISOString():null,id),
+        env.DB.prepare("INSERT INTO admin_audit(action,target_type,target_id,details) VALUES(?,?,?,?)").bind(action==="archive"?"order_archived":"order_restored","order",String(id),"status="+order.status)
+      ]);
+      return apiJson(request,{ok:true,archived:action==="archive"});
     }
     if (path === "/api/admin/users" && request.method === "GET") {
       const r=await env.DB.prepare("SELECT id,telegram_id,username,first_name,is_blocked FROM users ORDER BY id DESC LIMIT 200").all();
@@ -524,12 +544,23 @@ async function handleApi(request, env, url) {
     ]);
     return apiJson(request,{ok:true});
   }
+  if (path === "/api/orders/hide" && request.method === "POST") {
+    await ensureCommerceColumns(env);
+    const auth=await miniAppUser(request,env);if(auth.error)return apiJson(request,{ok:false,error:auth.error},auth.status);
+    let b;try{b=await request.json()}catch{return apiJson(request,{ok:false,error:"درخواست نامعتبر است."},400)}
+    const id=Number(b.id);if(!Number.isSafeInteger(id)||id<1)return apiJson(request,{ok:false,error:"شناسه سفارش معتبر نیست."},400);
+    const user=await env.DB.prepare("SELECT id FROM users WHERE telegram_id=?").bind(String(auth.user.id)).first();
+    const result=await env.DB.prepare("UPDATE orders SET customer_hidden_at=datetime('now') WHERE id=? AND user_id=? AND status IN ('fulfilled','cancelled') AND customer_hidden_at IS NULL").bind(id,user.id).run();
+    if(!result.meta.changes)return apiJson(request,{ok:false,error:"فقط سفارش‌های تحویل‌شده یا لغوشدهٔ همین حساب را می‌توان از فهرست پنهان کرد."},409);
+    await env.DB.prepare("INSERT INTO admin_audit(action,target_type,target_id,details) VALUES(?,?,?,?)").bind("customer_order_hidden","order",String(id),"customer account list only").run();
+    return apiJson(request,{ok:true});
+  }
   if (path === "/api/orders" && (request.method === "GET" || request.method === "POST")) {
     const auth = await miniAppUser(request, env);
     if (auth.error) return apiJson(request, { ok: false, error: auth.error, needJoin: !!auth.needJoin }, auth.status);
     const dbUser = await env.DB.prepare("SELECT id FROM users WHERE telegram_id=?").bind(String(auth.user.id)).first();
     if (request.method === "GET") {
-      const r = await env.DB.prepare("SELECT o.id,o.status,o.total_toman,o.subtotal_toman,o.discount_toman,o.gift_username,o.gift_telegram_id,o.support_phone,o.created_at,(SELECT json_group_array(json_object('title',i.product_title_snapshot,'quantity',i.quantity,'unit_price_toman',i.unit_price_toman)) FROM order_items i WHERE i.order_id=o.id) AS items_json FROM orders o WHERE o.user_id=? ORDER BY o.id DESC LIMIT 50").bind(dbUser.id).all();
+      const r = await env.DB.prepare("SELECT o.id,o.status,o.total_toman,o.subtotal_toman,o.discount_toman,o.gift_username,o.gift_telegram_id,o.support_phone,o.created_at,(SELECT json_group_array(json_object('title',i.product_title_snapshot,'quantity',i.quantity,'unit_price_toman',i.unit_price_toman)) FROM order_items i WHERE i.order_id=o.id) AS items_json FROM orders o WHERE o.user_id=? AND o.customer_hidden_at IS NULL ORDER BY o.id DESC LIMIT 50").bind(dbUser.id).all();
       const loyalty=await loyaltyDiscount(env,dbUser.id,0); return apiJson(request, { ok: true, loyalty_spent:loyalty.spent, loyalty_eligible:loyalty.eligible, orders: (r.results || []).map(o=>({...o,items:JSON.parse(o.items_json||"[]")})) });
     }
     let body;
