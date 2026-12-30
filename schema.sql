@@ -16,3 +16,10 @@ CREATE TABLE IF NOT EXISTS web_login_challenges(token TEXT PRIMARY KEY,status TE
 CREATE TABLE IF NOT EXISTS web_sessions(token_hash TEXT PRIMARY KEY,telegram_id TEXT NOT NULL,expires_at INTEGER NOT NULL,created_at TEXT DEFAULT(datetime('now')));
 CREATE INDEX IF NOT EXISTS idx_web_sessions_expiry ON web_sessions(expires_at);
 CREATE INDEX IF NOT EXISTS idx_web_challenges_expiry ON web_login_challenges(expires_at);
+
+CREATE TABLE IF NOT EXISTS notifications(id INTEGER PRIMARY KEY AUTOINCREMENT,user_id INTEGER NOT NULL REFERENCES users(id),title TEXT NOT NULL,body TEXT NOT NULL,kind TEXT NOT NULL DEFAULT 'general',order_id INTEGER,is_read INTEGER NOT NULL DEFAULT 0,created_at TEXT NOT NULL DEFAULT(datetime('now')));
+CREATE INDEX IF NOT EXISTS idx_notifications_user ON notifications(user_id,is_read,created_at DESC);
+CREATE TABLE IF NOT EXISTS support_threads(id INTEGER PRIMARY KEY AUTOINCREMENT,user_id INTEGER NOT NULL REFERENCES users(id),status TEXT NOT NULL DEFAULT 'open',expires_at INTEGER NOT NULL,created_at TEXT NOT NULL DEFAULT(datetime('now')),updated_at TEXT NOT NULL DEFAULT(datetime('now')));
+CREATE TABLE IF NOT EXISTS support_messages(id INTEGER PRIMARY KEY AUTOINCREMENT,thread_id INTEGER NOT NULL REFERENCES support_threads(id),sender_role TEXT NOT NULL CHECK(sender_role IN('user','admin')),sender_telegram_id TEXT NOT NULL,message_text TEXT NOT NULL,created_at TEXT NOT NULL DEFAULT(datetime('now')));
+CREATE INDEX IF NOT EXISTS idx_support_threads_expiry ON support_threads(expires_at,status);
+CREATE INDEX IF NOT EXISTS idx_support_messages_thread ON support_messages(thread_id,id);
