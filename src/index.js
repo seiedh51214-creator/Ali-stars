@@ -214,6 +214,12 @@ async function loyaltyDiscount(env,userId,subtotal) { const row=await env.DB.pre
 async function ensureWebAuthTables(env) { await ensureCommerceColumns(env);
   await env.DB.prepare("CREATE TABLE IF NOT EXISTS web_login_challenges(token TEXT PRIMARY KEY,status TEXT NOT NULL DEFAULT 'pending',telegram_id TEXT,session_hash TEXT,expires_at INTEGER NOT NULL,created_at TEXT DEFAULT (datetime('now')))").run();
   await env.DB.prepare("CREATE TABLE IF NOT EXISTS web_sessions(token_hash TEXT PRIMARY KEY,telegram_id TEXT NOT NULL,expires_at INTEGER NOT NULL,created_at TEXT DEFAULT (datetime('now')))").run();
+  await env.DB.prepare("CREATE TABLE IF NOT EXISTS notifications(id INTEGER PRIMARY KEY AUTOINCREMENT,user_id INTEGER NOT NULL,title TEXT NOT NULL,body TEXT NOT NULL,kind TEXT NOT NULL DEFAULT 'general',order_id INTEGER,is_read INTEGER NOT NULL DEFAULT 0,created_at TEXT NOT NULL DEFAULT(datetime('now')))").run();
+  await env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_notifications_user ON notifications(user_id,is_read,created_at DESC)").run();
+  await env.DB.prepare("CREATE TABLE IF NOT EXISTS support_threads(id INTEGER PRIMARY KEY AUTOINCREMENT,user_id INTEGER NOT NULL,status TEXT NOT NULL DEFAULT 'open',expires_at INTEGER NOT NULL,created_at TEXT NOT NULL DEFAULT(datetime('now')),updated_at TEXT NOT NULL DEFAULT(datetime('now')))").run();
+  await env.DB.prepare("CREATE TABLE IF NOT EXISTS support_messages(id INTEGER PRIMARY KEY AUTOINCREMENT,thread_id INTEGER NOT NULL,sender_role TEXT NOT NULL CHECK(sender_role IN('user','admin')),sender_telegram_id TEXT NOT NULL,message_text TEXT NOT NULL,created_at TEXT NOT NULL DEFAULT(datetime('now')))").run();
+  await env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_support_threads_expiry ON support_threads(expires_at,status)").run();
+  await env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_support_messages_thread ON support_messages(thread_id,id)").run();
 }
 async function sha256(value) {
   const bytes=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(value));
@@ -306,10 +312,67 @@ async function handleApi(request, env, url) {
     if (auth.error) return apiJson(request, { ok: false, error: auth.error, needJoin: !!auth.needJoin }, auth.status);
     return apiJson(request, { ok: true, user: { id: String(auth.user.id), first_name: auth.user.first_name || "", username: auth.user.username || "", phone_number: auth.user.phone_number || "", role: isAdmin(auth.user.id, env) ? "admin" : "customer" }, channel: REQUIRED_CHANNEL });
   }
+  if (path === "/api/notifications" && request.method === "GET") {
+    const auth=await miniAppUser(request,env);if(auth.error)return apiJson(request,{ok:false,error:auth.error},auth.status);
+    const user=await env.DB.prepare("SELECT id FROM users WHERE telegram_id=?").bind(String(auth.user.id)).first();
+    const rows=await env.DB.prepare("SELECT id,title,body,kind,order_id,is_read,created_at FROM notifications WHERE user_id=? ORDER BY id DESC LIMIT 50").bind(user.id).all();
+    return apiJson(request,{ok:true,notifications:rows.results||[]});
+  }
+  if (path === "/api/notifications/read" && request.method === "POST") {
+    const auth=await miniAppUser(request,env);if(auth.error)return apiJson(request,{ok:false,error:auth.error},auth.status);
+    const user=await env.DB.prepare("SELECT id FROM users WHERE telegram_id=?").bind(String(auth.user.id)).first();
+    await env.DB.prepare("UPDATE notifications SET is_read=1 WHERE user_id=?").bind(user.id).run();
+    return apiJson(request,{ok:true});
+  }
+  if (path === "/api/support/messages" && (request.method === "GET" || request.method === "POST")) {
+    const auth=await miniAppUser(request,env);if(auth.error)return apiJson(request,{ok:false,error:auth.error},auth.status);
+    const user=await env.DB.prepare("SELECT id FROM users WHERE telegram_id=?").bind(String(auth.user.id)).first();
+    const now=Math.floor(Date.now()/1000);
+    await env.DB.prepare("UPDATE support_threads SET status='expired' WHERE user_id=? AND expires_at<=? AND status='open'").bind(user.id,now).run();
+    if(request.method==="GET"){
+      const thread=await env.DB.prepare("SELECT id,expires_at,status FROM support_threads WHERE user_id=? ORDER BY id DESC LIMIT 1").bind(user.id).first();
+      const rows=thread?await env.DB.prepare("SELECT id,sender_role,message_text,created_at FROM support_messages WHERE thread_id=? ORDER BY id").bind(thread.id).all():{results:[]};
+      return apiJson(request,{ok:true,thread:thread||null,messages:rows.results||[]});
+    }
+    let body;try{body=await request.json()}catch{return apiJson(request,{ok:false,error:"پیام معتبر نیست."},400)}
+    const message=String(body.message||"").trim();if(!message||message.length>2000)return apiJson(request,{ok:false,error:"پیام باید بین ۱ تا ۲۰۰۰ نویسه باشد."},400);
+    let thread=await env.DB.prepare("SELECT id FROM support_threads WHERE user_id=? AND status='open' AND expires_at>? ORDER BY id DESC LIMIT 1").bind(user.id,now).first();
+    if(!thread){const created=await env.DB.prepare("INSERT INTO support_threads(user_id,expires_at) VALUES(?,?)").bind(user.id,now+86400).run();thread={id:created.meta.last_row_id};}
+    await env.DB.batch([
+      env.DB.prepare("INSERT INTO support_messages(thread_id,sender_role,sender_telegram_id,message_text) VALUES(?,'user',?,?)").bind(thread.id,String(auth.user.id),message),
+      env.DB.prepare("UPDATE support_threads SET expires_at=?,updated_at=datetime('now'),status='open' WHERE id=?").bind(now+86400,thread.id)
+    ]);
+    try{await msg(env,env.ADMIN_TELEGRAM_ID,"📩 پیام پشتیبانی جدید\nگفت‌وگو #"+thread.id+"\nکاربر: "+String(auth.user.id)+"\n"+message);}catch(e){console.error("support admin alert failed",String(e));}
+    return apiJson(request,{ok:true,thread_id:thread.id,expires_at:now+86400});
+  }
   if (path.startsWith("/api/admin/")) {
     const auth = await miniAppUser(request, env);
     if (auth.error) return apiJson(request, { ok:false, error:auth.error, needJoin:!!auth.needJoin }, auth.status);
     if (!isAdmin(auth.user.id, env)) return apiJson(request, { ok:false, error:"دسترسی مدیریت لازم است." }, 403);
+    if (path === "/api/admin/support" && request.method === "GET") {
+      const rows=await env.DB.prepare("SELECT t.id,t.status,t.expires_at,t.updated_at,u.telegram_id,u.username,u.first_name,(SELECT message_text FROM support_messages m WHERE m.thread_id=t.id ORDER BY m.id DESC LIMIT 1) AS last_message,(SELECT COUNT(*) FROM support_messages m WHERE m.thread_id=t.id) AS message_count FROM support_threads t JOIN users u ON u.id=t.user_id WHERE t.expires_at>? ORDER BY t.updated_at DESC LIMIT 100").bind(Math.floor(Date.now()/1000)).all();
+      return apiJson(request,{ok:true,threads:rows.results||[]});
+    }
+    if (path === "/api/admin/support/messages" && request.method === "GET") {
+      const id=Number(url.searchParams.get("thread"));if(!Number.isSafeInteger(id)||id<1)return apiJson(request,{ok:false,error:"شناسه گفت‌وگو معتبر نیست."},400);
+      const thread=await env.DB.prepare("SELECT t.id,t.expires_at,t.status,u.telegram_id FROM support_threads t JOIN users u ON u.id=t.user_id WHERE t.id=?").bind(id).first();
+      if(!thread)return apiJson(request,{ok:false,error:"گفت‌وگو پیدا نشد."},404);
+      const rows=await env.DB.prepare("SELECT id,sender_role,sender_telegram_id,message_text,created_at FROM support_messages WHERE thread_id=? ORDER BY id").bind(id).all();
+      return apiJson(request,{ok:true,thread,messages:rows.results||[]});
+    }
+    if (path === "/api/admin/support/reply" && request.method === "POST") {
+      let b;try{b=await request.json()}catch{return apiJson(request,{ok:false,error:"درخواست نامعتبر است."},400)}
+      const id=Number(b.thread_id),message=String(b.message||"").trim();if(!Number.isSafeInteger(id)||id<1||!message||message.length>2000)return apiJson(request,{ok:false,error:"اطلاعات پاسخ معتبر نیست."},400);
+      const thread=await env.DB.prepare("SELECT t.id,t.user_id,u.telegram_id FROM support_threads t JOIN users u ON u.id=t.user_id WHERE t.id=? AND t.status='open' AND t.expires_at>?").bind(id,Math.floor(Date.now()/1000)).first();
+      if(!thread)return apiJson(request,{ok:false,error:"مهلت این گفت‌وگو تمام شده است."},410);
+      await env.DB.batch([
+        env.DB.prepare("INSERT INTO support_messages(thread_id,sender_role,sender_telegram_id,message_text) VALUES(?,'admin',?,?)").bind(id,String(auth.user.id),message),
+        env.DB.prepare("UPDATE support_threads SET expires_at=?,updated_at=datetime('now') WHERE id=?").bind(Math.floor(Date.now()/1000)+86400,id),
+        env.DB.prepare("INSERT INTO notifications(user_id,title,body,kind) VALUES(?,?,?,'support')").bind(thread.user_id,"پاسخ پشتیبانی",message)
+      ]);
+      try{await msg(env,thread.telegram_id,"📩 پاسخ پشتیبانی ALI STARS\n"+message);}catch(e){console.error("support reply telegram failed",String(e));}
+      return apiJson(request,{ok:true});
+    }
     if (path === "/api/admin/receipt" && request.method === "GET") {
       const orderId=Number(url.searchParams.get("id"));
       if(!Number.isSafeInteger(orderId)||orderId<1)return new Response("Not found",{status:404,headers:apiCors(request)});
@@ -424,6 +487,8 @@ async function handleApi(request, env, url) {
         statements.push(env.DB.prepare("UPDATE payment_submissions SET status=?,reviewed_at=datetime('now') WHERE id=? AND status='pending'").bind(next,receipt.id));
       }
       statements.push(env.DB.prepare("INSERT INTO admin_audit(action,target_type,target_id,details) VALUES(?,?,?,?)").bind("order_status_changed","order",String(id),order.status+" -> "+next));
+      if(next==="approved")statements.push(env.DB.prepare("INSERT INTO notifications(user_id,title,body,kind,order_id) VALUES(?,?,?,?,?)").bind(order.user_id,"تأیید رسید","رسید سفارش #"+id+" توسط مدیر تأیید شد. وضعیت سفارش در بخش سفارش‌های من قابل مشاهده است. ✅","receipt_approved",id));
+      else if(next==="rejected")statements.push(env.DB.prepare("INSERT INTO notifications(user_id,title,body,kind,order_id) VALUES(?,?,?,?,?)").bind(order.user_id,"رسید نیازمند اصلاح","رسید سفارش #"+id+" تأیید نشد. لطفاً جزئیات سفارش را بررسی و در صورت نیاز دوباره ارسال کن.","receipt_rejected",id));
       await env.DB.batch(statements);
       const notices={approved:"پرداخت سفارش شما تأیید شد. برای ادامه مراحل، منتظر پیام بعدی باشید. ✅",rejected:"رسید پرداخت سفارش شما تأیید نشد. لطفاً برای پیگیری با پشتیبانی ارتباط بگیر.",fulfilled:"سفارش شما تحویل داده شد. ممنون از اعتمادت به ALI STARS! ⭐",cancelled:"سفارش شما لغو شد."};
       if(notices[next]){try{await msg(env,order.telegram_id,"وضعیت سفارش #"+id+" تغییر کرد.\n"+notices[next]);}catch(error){console.error("order notification failed",String(error));}}
@@ -446,9 +511,11 @@ async function handleApi(request, env, url) {
     if(!response.ok||!result.ok)return apiJson(request,{ok:false,error:"ارسال رسید به مدیر ناموفق بود."},502);
     const photos=result.result?.photo||[],fileId=photos[photos.length-1]?.file_id;
     if(!fileId)return apiJson(request,{ok:false,error:"شناسه رسید دریافت نشد."},502);
+    const dbBuyer=await env.DB.prepare("SELECT user_id FROM orders WHERE id=?").bind(orderId).first();
     await env.DB.batch([
       env.DB.prepare("INSERT INTO payment_submissions(order_id,telegram_file_id) VALUES(?,?)").bind(orderId,fileId),
       env.DB.prepare("UPDATE orders SET status='payment_submitted',updated_at=datetime('now') WHERE id=? AND status IN ('awaiting_payment','rejected')").bind(orderId),
+      env.DB.prepare("INSERT INTO notifications(user_id,title,body,kind,order_id) VALUES(?,?,?,?,?)").bind(dbBuyer.user_id,"رسید ثبت شد","رسید سفارش #"+orderId+" با موفقیت ثبت شد. لطفاً زمان بررسی مدیر را در نظر بگیر؛ پس از تأیید، اعلان «تأیید رسید» در همین بخش نمایش داده می‌شود.","receipt_submitted",orderId),
       env.DB.prepare("INSERT INTO admin_audit(action,target_type,target_id,details) VALUES(?,?,?,?)").bind("website_receipt_submitted","order",String(orderId),"website")
     ]);
     return apiJson(request,{ok:true});
