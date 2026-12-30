@@ -9,3 +9,6 @@ database_id = "1d2f418f-471b-4c73-9d19-f23ba87ac658"
 
 [observability]
 enabled = true
+
+[observability.traces]
+enabled = true
