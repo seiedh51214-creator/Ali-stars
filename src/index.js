@@ -446,8 +446,11 @@ async function handleApi(request, env, url) {
     if(!response.ok||!result.ok)return apiJson(request,{ok:false,error:"ارسال رسید به مدیر ناموفق بود."},502);
     const photos=result.result?.photo||[],fileId=photos[photos.length-1]?.file_id;
     if(!fileId)return apiJson(request,{ok:false,error:"شناسه رسید دریافت نشد."},502);
-    await env.DB.prepare("INSERT INTO payment_submissions(order_id,telegram_file_id) VALUES(?,?)").bind(orderId,fileId).run();
-    await env.DB.prepare("UPDATE orders SET status='payment_submitted',updated_at=datetime('now') WHERE id=?").bind(orderId).run();
+    await env.DB.batch([
+      env.DB.prepare("INSERT INTO payment_submissions(order_id,telegram_file_id) VALUES(?,?)").bind(orderId,fileId),
+      env.DB.prepare("UPDATE orders SET status='payment_submitted',updated_at=datetime('now') WHERE id=? AND status IN ('awaiting_payment','rejected')").bind(orderId),
+      env.DB.prepare("INSERT INTO admin_audit(action,target_type,target_id,details) VALUES(?,?,?,?)").bind("website_receipt_submitted","order",String(orderId),"website")
+    ]);
     return apiJson(request,{ok:true});
   }
   if (path === "/api/orders" && (request.method === "GET" || request.method === "POST")) {
@@ -711,7 +714,10 @@ async function handleMessage(m, env) {
     if (!Number.isSafeInteger(oid)) return msg(env, chat, "شناسه سفارش معتبر نیست.");
     const o = await env.DB.prepare("SELECT user_id FROM orders WHERE id=? AND status='approved'").bind(oid).first();
     if (!o) return msg(env, chat, "سفارش تأییدشده پیدا نشد.");
-    await env.DB.prepare("UPDATE orders SET status='fulfilled',updated_at=datetime('now') WHERE id=?").bind(oid).run();
+    await env.DB.batch([
+      env.DB.prepare("UPDATE orders SET status='fulfilled',updated_at=datetime('now') WHERE id=? AND status='approved'").bind(oid),
+      env.DB.prepare("INSERT INTO admin_audit(action,target_type,target_id,details) VALUES(?,?,?,?)").bind("bot_order_fulfilled","order",String(oid),"approved -> fulfilled")
+    ]);
     const u = await env.DB.prepare("SELECT telegram_id FROM users WHERE id=?").bind(o.user_id).first();
     await sendSticker(env, u.telegram_id, "delivery");
     await msg(env, u.telegram_id, `سفارش #${oid} تحویل داده شد. ممنون از خریدت! ⭐`);
@@ -739,7 +745,8 @@ async function receiveReceipt(m, env, id, chat, order) {
   }
   await env.DB.batch([
     env.DB.prepare("INSERT INTO payment_submissions(order_id,telegram_file_id) VALUES(?,?)").bind(order.id,file),
-    env.DB.prepare("UPDATE orders SET status='payment_submitted',updated_at=datetime('now') WHERE id=? AND status IN ('awaiting_payment','rejected')").bind(order.id)
+    env.DB.prepare("UPDATE orders SET status='payment_submitted',updated_at=datetime('now') WHERE id=? AND status IN ('awaiting_payment','rejected')").bind(order.id),
+    env.DB.prepare("INSERT INTO admin_audit(action,target_type,target_id,details) VALUES(?,?,?,?)").bind("telegram_receipt_submitted","order",String(order.id),"telegram")
   ]);
   await clearSession(env,id);
   await sendSticker(env, chat, "receipt_received");
@@ -1057,8 +1064,11 @@ async function handleCallback(q, env) {
     const o = await env.DB.prepare("SELECT user_id,status FROM orders WHERE id=?").bind(oid).first();
     if (!o || o.status !== "payment_submitted") return msg(env, chat, "رسید این سفارش در انتظار بررسی نیست.");
     const next = action === "approve" ? "approved" : "rejected";
-    await env.DB.prepare("UPDATE orders SET status=?,updated_at=datetime('now') WHERE id=?").bind(next, oid).run();
-    await env.DB.prepare("UPDATE payment_submissions SET status=?,reviewed_at=datetime('now') WHERE order_id=? AND status='pending'").bind(next, oid).run();
+    await env.DB.batch([
+      env.DB.prepare("UPDATE orders SET status=?,updated_at=datetime('now') WHERE id=? AND status='payment_submitted'").bind(next,oid),
+      env.DB.prepare("UPDATE payment_submissions SET status=?,reviewed_at=datetime('now') WHERE order_id=? AND status='pending'").bind(next,oid),
+      env.DB.prepare("INSERT INTO admin_audit(action,target_type,target_id,details) VALUES(?,?,?,?)").bind("bot_payment_review","order",String(oid),next)
+    ]);
     const u = await env.DB.prepare("SELECT telegram_id FROM users WHERE id=?").bind(o.user_id).first();
     await sendSticker(env, u.telegram_id, action === "approve" ? "payment_approved" : "payment_rejected");
     await msg(env, u.telegram_id, action === "approve" ? `پرداخت سفارش #${oid} تأیید شد؛ منتظر تحویل مدیر باش. ✅` : `رسید سفارش #${oid} تأیید نشد؛ با پشتیبانی تماس بگیر.`);
