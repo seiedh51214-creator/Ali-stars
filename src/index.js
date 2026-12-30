@@ -102,13 +102,12 @@ async function sendSticker(env, chat, key) {
 }
 async function sendMenu(chat, env) {
   await sendSticker(env, chat, "welcome");
-  try { await tg(env, "setChatMenuButton", { menu_button: { type: "web_app", text: "فروشگاه", web_app: { url: MINI_APP_URL } } }); } catch (error) { console.error("menu button setup failed", String(error)); }
+  try { await tg(env, "setChatMenuButton", { menu_button: { type: "default" } }); } catch (error) { console.error("menu button reset failed", String(error)); }
   const commands = isAdmin(chat, env)
     ? "\n\nدستورهای قابل استفاده:\n/start یا /menu — نمایش منو\n/admin — پنل مدیریت\n/cancel — لغو مرحله جاری\n/myid — نمایش شناسه تلگرام\n/done شناسه — ثبت تحویل سفارش\n/broadcast متن — ارسال پیام همگانی"
     : "\n\nدستورهای قابل استفاده:\n/start یا /menu — نمایش فروشگاه\n/cancel — خروج از مرحله جاری\n/myid — نمایش شناسه تلگرام\nبرای دیدن سفارش‌ها از دکمه «سفارش‌های من» استفاده کن.";
   return msg(env, chat, "به فروشگاه ALI STARS خوش آمدی! ✨\nاز منوی زیر محصول موردنظرت را انتخاب کن:"+commands, {
     inline_keyboard: [
-      [{ text: "🛍 ورود به فروشگاه آنلاین", web_app: { url: MINI_APP_URL } }],
       [{ text: "⭐ خرید Telegram Stars", callback_data: "shop:stars" }],
       [{ text: "🎁 خرید Telegram Gifts", callback_data: "shop:gift" }],
       [{ text: "📦 سفارش‌های من", callback_data: "orders:mine" }]
@@ -197,7 +196,22 @@ async function verifyMiniAppInitData(initData, env) {
     return null;
   }
 }
-async function ensureWebAuthTables(env) {
+
+async function ensureColumn(env, table, column, definition) {
+  const info=await env.DB.prepare("PRAGMA table_info("+table+")").all();
+  if(!(info.results||[]).some(row=>row.name===column)) {
+    await env.DB.prepare("ALTER TABLE "+table+" ADD COLUMN "+column+" "+definition).run();
+  }
+}
+async function ensureCommerceColumns(env) {
+  await ensureColumn(env,"users","phone_number","TEXT");
+  await ensureColumn(env,"orders","support_phone","TEXT");
+  await ensureColumn(env,"orders","subtotal_toman","INTEGER NOT NULL DEFAULT 0");
+  await ensureColumn(env,"orders","discount_toman","INTEGER NOT NULL DEFAULT 0");
+}
+async function loyaltyDiscount(env,userId,subtotal) { const row=await env.DB.prepare("SELECT COALESCE(SUM(total_toman),0) AS spent FROM orders WHERE user_id=? AND status IN ('approved','fulfilled')").bind(userId).first(); const spent=Number(row?.spent||0); const eligible=spent>1000000; return {spent,eligible,discount:eligible?Math.floor(Number(subtotal)*3/100):0}; }
+
+async function ensureWebAuthTables(env) { await ensureCommerceColumns(env);
   await env.DB.prepare("CREATE TABLE IF NOT EXISTS web_login_challenges(token TEXT PRIMARY KEY,status TEXT NOT NULL DEFAULT 'pending',telegram_id TEXT,session_hash TEXT,expires_at INTEGER NOT NULL,created_at TEXT DEFAULT (datetime('now')))").run();
   await env.DB.prepare("CREATE TABLE IF NOT EXISTS web_sessions(token_hash TEXT PRIMARY KEY,telegram_id TEXT NOT NULL,expires_at INTEGER NOT NULL,created_at TEXT DEFAULT (datetime('now')))").run();
 }
@@ -210,6 +224,7 @@ function randomToken() {
   return [...bytes].map(x=>x.toString(16).padStart(2,"0")).join("");
 }
 async function miniAppUser(request, env) {
+  await ensureWebAuthTables(env);
   const initData = request.headers.get("X-Telegram-Init-Data") || "";
   let user = await verifyMiniAppInitData(initData, env);
   if (!user) {
@@ -227,11 +242,11 @@ async function miniAppUser(request, env) {
   if (!user) return { error: "نشست معتبر نیست. از طریق ربات تلگرام وارد شو.", status: 401 };
   const blockedUser=await env.DB.prepare("SELECT is_blocked FROM users WHERE telegram_id=?").bind(String(user.id)).first();
   if(blockedUser?.is_blocked && !isAdmin(user.id,env)) return { error: "دسترسی این حساب به فروشگاه غیرفعال شده است.", status: 403 };
-  if (!await isChannelMember(env, user.id) && !isAdmin(user.id, env)) {
-    return { error: "برای استفاده از فروشگاه ابتدا عضو کانال @stars_gift_iran شو.", status: 403, needJoin: true };
-  }
+  // Website access is independent of optional channel membership.
   await env.DB.prepare("INSERT INTO users(telegram_id,username,first_name) VALUES(?,?,?) ON CONFLICT(telegram_id) DO UPDATE SET username=excluded.username,first_name=excluded.first_name")
     .bind(String(user.id), user.username || null, user.first_name || null).run();
+  const profile=await env.DB.prepare("SELECT phone_number FROM users WHERE telegram_id=?").bind(String(user.id)).first();
+  user.phone_number=profile?.phone_number||"";
   return { user };
 }
 async function handleApi(request, env, url) {
@@ -289,7 +304,7 @@ async function handleApi(request, env, url) {
   if (path === "/api/session" && request.method === "GET") {
     const auth = await miniAppUser(request, env);
     if (auth.error) return apiJson(request, { ok: false, error: auth.error, needJoin: !!auth.needJoin }, auth.status);
-    return apiJson(request, { ok: true, user: { id: String(auth.user.id), first_name: auth.user.first_name || "", username: auth.user.username || "", role: isAdmin(auth.user.id, env) ? "admin" : "customer" }, channel: REQUIRED_CHANNEL });
+    return apiJson(request, { ok: true, user: { id: String(auth.user.id), first_name: auth.user.first_name || "", username: auth.user.username || "", phone_number: auth.user.phone_number || "", role: isAdmin(auth.user.id, env) ? "admin" : "customer" }, channel: REQUIRED_CHANNEL });
   }
   if (path.startsWith("/api/admin/")) {
     const auth = await miniAppUser(request, env);
@@ -328,7 +343,7 @@ async function handleApi(request, env, url) {
       return apiJson(request,{ok:true,stats:{products:products?.n||0,users:users?.n||0,orders:orders?.n||0,pending:pending?.n||0,revenue:revenue?.n||0}});
     }
     if (path === "/api/admin/orders" && request.method === "GET") {
-      const r=await env.DB.prepare("SELECT o.id,o.status,o.total_toman,o.created_at,u.telegram_id,u.username,u.first_name,EXISTS(SELECT 1 FROM payment_submissions ps WHERE ps.order_id=o.id) AS has_receipt FROM orders o JOIN users u ON u.id=o.user_id ORDER BY o.id DESC LIMIT 100").all();
+      const r=await env.DB.prepare("SELECT o.id,o.status,o.total_toman,o.created_at,o.gift_username,o.gift_telegram_id,o.support_phone,u.telegram_id,u.username,u.first_name,EXISTS(SELECT 1 FROM payment_submissions ps WHERE ps.order_id=o.id) AS has_receipt FROM orders o JOIN users u ON u.id=o.user_id ORDER BY o.id DESC LIMIT 100").all();
       return apiJson(request,{ok:true,orders:r.results||[]});
     }
     if (path === "/api/admin/users" && request.method === "GET") {
@@ -390,13 +405,28 @@ async function handleApi(request, env, url) {
     }
     if (path === "/api/admin/order-status" && request.method === "POST") {
       let b;try{b=await request.json()}catch{return apiJson(request,{ok:false,error:"درخواست نامعتبر است."},400)}
-      const id=Number(b.id),allowed=["awaiting_payment","payment_submitted","approved","rejected","fulfilled","cancelled"];
-      if(!Number.isSafeInteger(id)||id<1||!allowed.includes(b.status))return apiJson(request,{ok:false,error:"وضعیت سفارش معتبر نیست."},400);
-      const order=await env.DB.prepare("SELECT o.id,o.user_id,u.telegram_id FROM orders o JOIN users u ON u.id=o.user_id WHERE o.id=?").bind(id).first();
+      const id=Number(b.id),next=String(b.status||"");
+      if(!Number.isSafeInteger(id)||id<1||!["approved","rejected","fulfilled","cancelled"].includes(next))return apiJson(request,{ok:false,error:"وضعیت سفارش معتبر نیست."},400);
+      const order=await env.DB.prepare("SELECT o.id,o.user_id,o.status,u.telegram_id FROM orders o JOIN users u ON u.id=o.user_id WHERE o.id=?").bind(id).first();
       if(!order)return apiJson(request,{ok:false,error:"سفارش پیدا نشد."},404);
-      await env.DB.prepare("UPDATE orders SET status=?,updated_at=datetime('now') WHERE id=?").bind(b.status,id).run();
+      const allowed={
+        payment_submitted:["approved","rejected"],
+        approved:["fulfilled"],
+        awaiting_payment:["cancelled"],
+        rejected:["cancelled"]
+      };
+      if(!(allowed[order.status]||[]).includes(next))return apiJson(request,{ok:false,error:"این تغییر وضعیت برای مرحله فعلی سفارش مجاز نیست."},409);
+      const statements=[];
+      statements.push(env.DB.prepare("UPDATE orders SET status=?,updated_at=datetime('now') WHERE id=? AND status=?").bind(next,id,order.status));
+      if(next==="approved"||next==="rejected") {
+        const receipt=await env.DB.prepare("SELECT id,status FROM payment_submissions WHERE order_id=? ORDER BY id DESC LIMIT 1").bind(id).first();
+        if(!receipt||receipt.status!=="pending")return apiJson(request,{ok:false,error:"رسید در انتظار بررسی برای این سفارش پیدا نشد."},409);
+        statements.push(env.DB.prepare("UPDATE payment_submissions SET status=?,reviewed_at=datetime('now') WHERE id=? AND status='pending'").bind(next,receipt.id));
+      }
+      statements.push(env.DB.prepare("INSERT INTO admin_audit(action,target_type,target_id,details) VALUES(?,?,?,?)").bind("order_status_changed","order",String(id),order.status+" -> "+next));
+      await env.DB.batch(statements);
       const notices={approved:"پرداخت سفارش شما تأیید شد. برای ادامه مراحل، منتظر پیام بعدی باشید. ✅",rejected:"رسید پرداخت سفارش شما تأیید نشد. لطفاً برای پیگیری با پشتیبانی ارتباط بگیر.",fulfilled:"سفارش شما تحویل داده شد. ممنون از اعتمادت به ALI STARS! ⭐",cancelled:"سفارش شما لغو شد."};
-      if(notices[b.status]){try{await msg(env,order.telegram_id,"وضعیت سفارش #"+id+" تغییر کرد.\n"+notices[b.status]);}catch(error){console.error("order notification failed",String(error));}}
+      if(notices[next]){try{await msg(env,order.telegram_id,"وضعیت سفارش #"+id+" تغییر کرد.\n"+notices[next]);}catch(error){console.error("order notification failed",String(error));}}
       return apiJson(request,{ok:true});
     }
     return apiJson(request,{ok:false,error:"مسیر مدیریت پیدا نشد."},404);
@@ -425,20 +455,26 @@ async function handleApi(request, env, url) {
     if (auth.error) return apiJson(request, { ok: false, error: auth.error, needJoin: !!auth.needJoin }, auth.status);
     const dbUser = await env.DB.prepare("SELECT id FROM users WHERE telegram_id=?").bind(String(auth.user.id)).first();
     if (request.method === "GET") {
-      const r = await env.DB.prepare("SELECT id,status,total_toman FROM orders WHERE user_id=? ORDER BY id DESC LIMIT 20").bind(dbUser.id).all();
-      return apiJson(request, { ok: true, orders: r.results || [] });
+      const r = await env.DB.prepare("SELECT o.id,o.status,o.total_toman,o.subtotal_toman,o.discount_toman,o.gift_username,o.gift_telegram_id,o.support_phone,o.created_at,(SELECT json_group_array(json_object('title',i.product_title_snapshot,'quantity',i.quantity,'unit_price_toman',i.unit_price_toman)) FROM order_items i WHERE i.order_id=o.id) AS items_json FROM orders o WHERE o.user_id=? ORDER BY o.id DESC LIMIT 50").bind(dbUser.id).all();
+      const loyalty=await loyaltyDiscount(env,dbUser.id,0); return apiJson(request, { ok: true, loyalty_spent:loyalty.spent, loyalty_eligible:loyalty.eligible, orders: (r.results || []).map(o=>({...o,items:JSON.parse(o.items_json||"[]")})) });
     }
     let body;
     try { body = await request.json(); } catch { return apiJson(request, { ok: false, error: "درخواست نامعتبر است." }, 400); }
-    const productId = Number(body.productId);
-    if (!Number.isSafeInteger(productId) || productId < 1) return apiJson(request, { ok: false, error: "محصول معتبر نیست." }, 400);
-    const product = await env.DB.prepare("SELECT id,type,title,price_toman,stars_amount FROM products WHERE id=? AND active=1").bind(productId).first();
-    if (!product) return apiJson(request, { ok: false, error: "این محصول دیگر در دسترس نیست." }, 404);
-    const created = await env.DB.prepare("INSERT INTO orders(user_id,total_toman) VALUES(?,?)").bind(dbUser.id, product.price_toman).run();
-    const orderId = created.meta.last_row_id;
-    await env.DB.prepare("INSERT INTO order_items(order_id,product_id,product_title_snapshot,quantity,unit_price_toman) VALUES(?,?,?,?,?)").bind(orderId, product.id, product.title, 1, product.price_toman).run();
+    const items=Array.isArray(body.items)?body.items:[];
+    const recipientUsername=String(body.recipientUsername||"").trim().replace(/^@/,"");
+    const recipientId=String(body.recipientTelegramId||"").trim().replace(/[۰-۹]/g,d=>String("۰۱۲۳۴۵۶۷۸۹".indexOf(d))).replace(/[٠-٩]/g,d=>String("٠١٢٣٤٥٦٧٨٩".indexOf(d)));
+    if(!items.length||items.length>30)return apiJson(request,{ok:false,error:"سبد خرید خالی یا بیش از حد بزرگ است."},400);
+    if(!/^[A-Za-z0-9_]{5,32}$/.test(recipientUsername)||!/^\d{5,15}$/.test(recipientId))return apiJson(request,{ok:false,error:"آیدی تلگرام گیرنده و شناسه عددی معتبر لازم است."},400);
+    const buyer=await env.DB.prepare("SELECT phone_number FROM users WHERE id=?").bind(dbUser.id).first();
+    if(!buyer?.phone_number)return apiJson(request,{ok:false,error:"شماره تلگرام حساب هنوز تأیید نشده است. یک بار دیگر با اشتراک‌گذاری شماره خودت وارد شو."},409);
+    const normalized=[];let subtotal=0;
+    for(const entry of items){const productId=Number(entry.productId),quantity=Number(entry.quantity);if(!Number.isSafeInteger(productId)||productId<1||!Number.isSafeInteger(quantity)||quantity<1||quantity>20)return apiJson(request,{ok:false,error:"محصول یا تعداد در سبد معتبر نیست."},400);const p=await env.DB.prepare("SELECT id,type,title,price_toman,stars_amount FROM products WHERE id=? AND active=1").bind(productId).first();if(!p)return apiJson(request,{ok:false,error:"یکی از محصولات سبد دیگر موجود نیست. سبد را به‌روزرسانی کن."},409);subtotal+=Number(p.price_toman)*quantity;if(!Number.isSafeInteger(subtotal)||subtotal>2000000000)return apiJson(request,{ok:false,error:"مجموع سفارش معتبر نیست."},400);normalized.push({...p,quantity});}
+    await ensureCommerceColumns(env); const loyalty=await loyaltyDiscount(env,dbUser.id,subtotal); const total=subtotal-loyalty.discount; const created=await env.DB.prepare("INSERT INTO orders(user_id,total_toman,gift_username,gift_telegram_id,support_phone,subtotal_toman,discount_toman) VALUES(?,?,?,?,?,?,?)").bind(dbUser.id,total,"@"+recipientUsername,recipientId,buyer.phone_number,subtotal,loyalty.discount).run();
+    const orderId=created.meta.last_row_id;
+    for(const p of normalized)await env.DB.prepare("INSERT INTO order_items(order_id,product_id,product_title_snapshot,quantity,unit_price_toman) VALUES(?,?,?,?,?)").bind(orderId,p.id,p.title,p.quantity,p.price_toman).run();
     const payment=await env.DB.prepare("SELECT setting_value FROM bot_settings WHERE setting_key=?").bind("payment_details").first();
-    return apiJson(request, { ok: true, order: { id: orderId, title: product.title, price_toman: product.price_toman, stars_amount: product.stars_amount }, payment_details: payment?.setting_value || env.PAYMENT_DETAILS || "اطلاعات پرداخت هنوز توسط مدیر تنظیم نشده است." });
+    try{await msg(env,env.ADMIN_TELEGRAM_ID,"🛒 سفارش جدید #"+orderId+"\nگیرنده: @"+recipientUsername+" · ID "+recipientId+"\nشماره پیگیری خریدار: "+buyer.phone_number+"\nمبلغ: "+money(total)+" تومان");}catch(e){console.error("admin order notification failed",String(e));}
+    return apiJson(request,{ok:true,order:{id:orderId,total_toman:total,subtotal_toman:subtotal,discount_toman:loyalty.discount,loyalty_eligible:loyalty.eligible,loyalty_spent_before:loyalty.spent,items:normalized.map(p=>({title:p.title,quantity:p.quantity,unit_price_toman:p.price_toman})),recipient_username:"@"+recipientUsername,recipient_telegram_id:recipientId,support_phone:buyer.phone_number},payment_details:payment?.setting_value||env.PAYMENT_DETAILS||"اطلاعات پرداخت هنوز توسط مدیر تنظیم نشده است."});
   }
   return apiJson(request, { ok: false, error: "مسیر پیدا نشد." }, 404);
 }
@@ -453,7 +489,7 @@ export default {
         try { const response = await fetch("https://api.telegram.org/bot" + env.BOT_TOKEN + "/getMe"); const result = await response.json(); telegram = response.ok && result.ok === true; } catch (error) { console.error("health Telegram check failed", String(error)); }
       }
       const ok = database && telegram;
-      return Response.json({ ok, service: "ALI STARS", database, telegram, channelGate: REQUIRED_CHANNEL, miniApp: MINI_APP_URL }, { status: ok ? 200 : 503, headers: apiCors(req) });
+      return Response.json({ ok, service: "ALI STARS", database, telegram, channelGate: REQUIRED_CHANNEL }, { status: ok ? 200 : 503, headers: apiCors(req) });
     }
     if (u.pathname.startsWith("/api/")) {
       if (!env.DB || !env.BOT_TOKEN) return apiJson(req, { ok: false, error: "API configuration missing" }, 503);
@@ -472,6 +508,39 @@ export default {
   }
 };
 
+async function completeBotPurchase(env, chat, telegramId, purchase, buyerPhone, giftMessage = null) {
+  const product = await env.DB.prepare("SELECT * FROM products WHERE id=? AND active=1").bind(Number(purchase.product_id)).first();
+  const buyer = await env.DB.prepare("SELECT id,username FROM users WHERE telegram_id=?").bind(String(telegramId)).first();
+  if (!product || !buyer) { await clearSession(env, telegramId); return msg(env, chat, "محصول دیگر در دسترس نیست؛ دوباره از فروشگاه اقدام کن."); }
+  const recipientUsername = String(purchase.recipient_username || "").trim().replace(/^@/, "");
+  const phone = String(buyerPhone || "").trim();
+  if (!/^[A-Za-z0-9_]{5,32}$/.test(recipientUsername)) {
+    await clearSession(env, telegramId);
+    return msg(env, chat, "یوزرنیم گیرنده معتبر نیست. سفارش ثبت نشد؛ دوباره از فروشگاه اقدام کن.");
+  }
+  if (!/^\+?[0-9]{7,16}$/.test(phone)) {
+    await clearSession(env, telegramId);
+    return msg(env, chat, "شماره تماس معتبر نیست. سفارش ثبت نشد؛ دوباره از فروشگاه اقدام کن.");
+  }
+  await ensureCommerceColumns(env);
+  const subtotal = Number(product.price_toman);
+  const loyalty = await loyaltyDiscount(env, buyer.id, subtotal);
+  const total = subtotal - loyalty.discount;
+  const created = await env.DB.prepare("INSERT INTO orders(user_id,total_toman,gift_username,gift_message,support_phone,subtotal_toman,discount_toman) VALUES(?,?,?,?,?,?,?)")
+    .bind(buyer.id, total, "@" + recipientUsername, giftMessage, phone, subtotal, loyalty.discount).run();
+  const orderId = created.meta.last_row_id;
+  await env.DB.prepare("INSERT INTO order_items(order_id,product_id,product_title_snapshot,quantity,unit_price_toman) VALUES(?,?,?,?,?)")
+    .bind(orderId, product.id, product.title, 1, product.price_toman).run();
+  await clearSession(env, telegramId);
+  const payment = await env.DB.prepare("SELECT setting_value FROM bot_settings WHERE setting_key=?").bind("payment_details").first();
+  const productType = product.type === "stars" ? "Telegram Stars" : "Telegram Gift";
+  const discountLine = loyalty.discount ? "\nتخفیف وفاداری ۳٪: " + money(loyalty.discount) + " تومان" : "";
+  const warning = "⚠️ قبل از واریز وجه، یوزرنیم گیرنده را دوباره بررسی کن. پس از پرداخت، امکان دارد اصلاح گیرنده ممکن نباشد و باید مشخص باشد سفارش برای کدام حساب است.\nبرای پرداخت، با اجازه و همراهی والد یا سرپرست اقدام کن.";
+  const adminText = "🛒 سفارش جدید #" + orderId + "\nنوع: " + productType + "\nمحصول: " + product.title + "\nیوزرنیم گیرنده: @" + recipientUsername + "\nشماره تماس خریدار: " + phone + "\nشناسه تلگرام خریدار: " + telegramId + "\nمبلغ نهایی: " + money(total) + " تومان\n" + warning;
+  try { await msg(env, env.ADMIN_TELEGRAM_ID, adminText); } catch (error) { console.error("admin bot order notification failed", String(error)); }
+  return msg(env, chat, "سفارش #" + orderId + " ثبت شد.\nنوع: " + productType + "\nمحصول: " + product.title + "\nیوزرنیم گیرنده: @" + recipientUsername + discountLine + "\nمبلغ نهایی: " + money(total) + " تومان\n\n" + warning + "\n\n" + (payment?.setting_value || env.PAYMENT_DETAILS || "اطلاعات پرداخت هنوز توسط مدیر تنظیم نشده است.") + "\n\nپس از پرداخت، از بخش «سفارش‌های من» سفارش دقیق را انتخاب و تصویر رسید همان سفارش را ارسال کن.", { inline_keyboard: [[{ text: "📦 سفارش‌های من", callback_data: "orders:mine" }], [{ text: "🏠 فروشگاه", callback_data: "shop:home" }]] });
+}
+
 async function handleMessage(m, env) {
   const id = String(m.from.id), chat = String(m.chat.id);
   await env.DB.prepare("INSERT INTO users(telegram_id,username,first_name) VALUES(?,?,?) ON CONFLICT(telegram_id) DO UPDATE SET username=excluded.username,first_name=excluded.first_name")
@@ -485,14 +554,30 @@ async function handleMessage(m, env) {
     const challenge=await env.DB.prepare("SELECT token FROM web_login_challenges WHERE token=? AND status='pending' AND expires_at>?").bind(loginMatch[1],Math.floor(Date.now()/1000)).first();
     if(!challenge)return msg(env,chat,"لینک ورود معتبر نیست یا مهلت آن تمام شده است. دوباره از سایت درخواست ورود کن.");
     await setSession(env,id,"web_login",{challenge:loginMatch[1]});
-    return tg(env,"sendMessage",{chat_id:chat,text:"برای تأیید ورود به سایت ALI STARS، دکمه زیر را بزن و شماره تلفن حساب تلگرامت را به اشتراک بگذار. فقط شماره‌ای پذیرفته می‌شود که متعلق به همین حساب تلگرام باشد.",reply_markup:{keyboard:[[{text:"📱 تأیید شماره و ورود به سایت",request_contact:true}]],resize_keyboard:true,one_time_keyboard:true}});
+    return tg(env,"sendMessage",{chat_id:chat,text:"برای تأیید ورود به سایت ALI STARS، دکمه زیر را بزن و شمارهتلفن حساب تلگرامت را به اشتراک بگذار. فقط شماره‌ای پذیرفته می‌شود که متعلق به همین حساب تلگرام باشد.",reply_markup:{keyboard:[[{text:"📱 تأیید شماره و ورود به سایت",request_contact:true}]],resize_keyboard:true,one_time_keyboard:true}});
   }
   if(m.contact) {
+    const purchaseSession=await getSession(env,id);
+    if(purchaseSession?.state==="purchase_phone") {
+      if(Number(m.contact.user_id)!==Number(m.from.id)) return msg(env,chat,"این شماره متعلق به حساب تلگرامت نیست. لطفاً فقط شماره خودت را با دکمه اشتراک‌گذاری کن.");
+      const phone=String(m.contact.phone_number||"").trim();
+      if(!/^\+?[0-9]{7,16}$/.test(phone)) return msg(env,chat,"شماره تماس معتبر نیست؛ دوباره از دکمه ارسال شماره تماس من استفاده کن.");
+      await env.DB.prepare("UPDATE users SET phone_number=? WHERE telegram_id=?").bind(phone,id).run();
+      const data={...purchaseSession.data,buyer_phone:phone};
+      if(data.product_type==="gift") {
+        await setSession(env,id,"purchase_gift_message",data);
+        return tg(env,"sendMessage",{chat_id:chat,text:"شماره تماس تأیید و ذخیره شد. ✅\n\nاگر می‌خواهی متنی همراه گیفت ارسال شود، آن را بفرست؛ در غیر این صورت /skip را ارسال کن.\n\n⚠️ پیش از پرداخت، یوزرنیم گیرنده را دوباره بررسی کن؛ اشتباه در آن ممکن است باعث تحویل به حساب نادرست شود.",reply_markup:{remove_keyboard:true}});
+      }
+      return completeBotPurchase(env,chat,id,data,phone,null);
+    }
     const loginSession=await getSession(env,id);
     if(loginSession?.state==="web_login") {
       if(Number(m.contact.user_id)!==Number(m.from.id))return msg(env,chat,"این شماره متعلق به حساب تلگرامت نیست. لطفاً از دکمه اشتراک‌گذاری شماره خودت استفاده کن.");
-      if(!isAdmin(id,env)&&!await isChannelMember(env,id))return showJoinPrompt(env,chat);
+      // Channel membership is optional for website login.
       await ensureWebAuthTables(env);
+      const phone=String(m.contact.phone_number||"").trim();
+      if(!/^\+?[0-9]{7,16}$/.test(phone))return msg(env,chat,"شماره تلفن معتبر نیست. دوباره شماره خودت را از دکمه تلگرام ارسال کن.");
+      await env.DB.prepare("UPDATE users SET phone_number=? WHERE telegram_id=?").bind(phone,id).run();
       const challenge=loginSession.data.challenge;
       const token=await env.DB.prepare("SELECT token FROM web_login_challenges WHERE token=? AND status='pending' AND expires_at>?").bind(challenge,Math.floor(Date.now()/1000)).first();
       if(!token){await clearSession(env,id);return tg(env,"sendMessage",{chat_id:chat,text:"درخواست ورود منقضی شده است. دوباره از سایت اقدام کن.",reply_markup:{remove_keyboard:true}});}
@@ -509,10 +594,25 @@ async function handleMessage(m, env) {
     return sendMenu(chat, env);
   }
   if (t === "/cancel") {
-    if (isAdmin(id, env)) await clearSession(env, id);
+    await clearSession(env, id);
     return msg(env, chat, "مرحلهٔ جاری لغو شد. برای شروع دوباره /start را بفرست.");
   }
 
+  if (!isAdmin(id, env)) {
+    const purchase = await getSession(env, id);
+    if (purchase?.state === "purchase_username" && m.text) {
+      const username = m.text.trim().replace(/^@/, "");
+      if (!/^[A-Za-z0-9_]{5,32}$/.test(username)) return msg(env, chat, "یوزرنیم معتبر نیست؛ نمونه: @username. لطفاً دقیق وارد کن.");
+      const data = { ...purchase.data, recipient_username: "@" + username };
+      await setSession(env, id, "purchase_phone", data);
+      return tg(env, "sendMessage", { chat_id: chat, text: "یوزرنیم گیرنده ثبت شد: @" + username + "\n\nحالا شماره تماس خودت را با دکمه زیر به اشتراک بگذار تا اگر درباره سفارش مشکلی پیش آمد بتوانیم پیگیری کنیم. فقط شماره متعلق به همین حساب تلگرام پذیرفته می‌شود.\n\n⚠️ یوزرنیم را با دقت بررسی کن؛ پس از واریز وجه باید بدانیم سفارش برای کدام حساب است.", reply_markup: { keyboard: [[{ text: "📱 ارسال شماره تماس من", request_contact: true }], [{ text: "/cancel" }]], resize_keyboard: true, one_time_keyboard: true } });
+    }
+    if (purchase?.state === "purchase_gift_message" && m.text) {
+      const giftMessage = m.text.trim() === "/skip" ? null : m.text.trim();
+      if (giftMessage && (giftMessage.startsWith("/") || giftMessage.length > 200)) return msg(env, chat, "متن همراه باید حداکثر ۲۰۰ نویسه باشد؛ برای بدون متن /skip را بفرست.");
+      return completeBotPurchase(env, chat, id, purchase.data, purchase.data.buyer_phone, giftMessage);
+    }
+  }
   if (isAdmin(id, env)) {
     const session = await getSession(env, id);
     if (session?.state === "payment_details" && m.text) {
@@ -588,17 +688,20 @@ async function handleMessage(m, env) {
       if(m.text?.trim()==="/removephoto"){await env.DB.prepare("UPDATE products SET photo_file_id=NULL,updated_at=datetime('now') WHERE id=?").bind(pid).run();await clearSession(env,id);return msg(env,chat,"عکس محصول حذف شد. ✅",{inline_keyboard:[[ {text:"⚙️ مدیریت محصول",callback_data:`admin:product:${pid}`} ]]});}
       return msg(env,chat,"عکس جدید را به‌صورت Photo بفرست یا برای حذف عکس /removephoto را ارسال کن. برای لغو /cancel.");
     }
-    if (m.photo?.length) {
-      const pending = await env.DB.prepare("SELECT o.id FROM orders o JOIN users u ON u.id=o.user_id WHERE u.telegram_id=? AND o.status='awaiting_payment' ORDER BY o.id DESC LIMIT 1").bind(id).first();
-      if (pending) return receiveReceipt(m, env, id, chat, pending);
-    }
     if (m.sticker) return msg(env, chat, "برای تنظیم استیکر، ابتدا از پنل مدیریت بخش «تنظیم استیکرها» را انتخاب کن.");
   }
 
   if (m.photo?.length) {
-    const o = await env.DB.prepare("SELECT o.id FROM orders o JOIN users u ON u.id=o.user_id WHERE u.telegram_id=? AND o.status='awaiting_payment' ORDER BY o.id DESC LIMIT 1").bind(id).first();
-    if (!o) return msg(env, chat, "سفارش در انتظار پرداخت پیدا نشد.");
-    return receiveReceipt(m, env, id, chat, o);
+    const receiptSession=await getSession(env,id);
+    if(receiptSession?.state!=="receipt_upload"||!receiptSession.data?.order_id) {
+      return msg(env,chat,"برای جلوگیری از اتصال رسید به سفارش اشتباه، ابتدا از بخش «سفارش‌های من» سفارش موردنظر را انتخاب و دکمه ارسال رسید همان سفارش را بزن.");
+    }
+    const order=await env.DB.prepare("SELECT id,status FROM orders WHERE id=? AND user_id=(SELECT id FROM users WHERE telegram_id=?)").bind(Number(receiptSession.data.order_id),id).first();
+    if(!order||!["awaiting_payment","rejected"].includes(order.status)) {
+      await clearSession(env,id);
+      return msg(env,chat,"این سفارش دیگر در وضعیت دریافت رسید نیست. سفارش‌ها را دوباره بررسی کن.");
+    }
+    return receiveReceipt(m,env,id,chat,order);
   }
 
   if (t === "/myid") return msg(env, chat, `شناسه تلگرام: ${id}`);
@@ -626,11 +729,21 @@ async function handleMessage(m, env) {
 
 async function receiveReceipt(m, env, id, chat, order) {
   const file = m.photo[m.photo.length - 1].file_id;
-  await env.DB.prepare("INSERT INTO payment_submissions(order_id,telegram_file_id) VALUES(?,?)").bind(order.id, file).run();
-  await env.DB.prepare("UPDATE orders SET status='payment_submitted',updated_at=datetime('now') WHERE id=?").bind(order.id).run();
+  const details=await env.DB.prepare("SELECT gift_username,support_phone,total_toman FROM orders WHERE id=?").bind(order.id).first();
+  const caption="رسید سفارش #"+order.id+"\nگیرنده: "+(details?.gift_username||"—")+"\nشماره پیگیری خریدار: "+(details?.support_phone||"—")+"\nمبلغ: "+money(details?.total_toman||0)+" تومان\nشناسه خریدار: "+id;
+  try {
+    await tg(env,"sendPhoto",{chat_id:env.ADMIN_TELEGRAM_ID,photo:file,caption,reply_markup:{inline_keyboard:[[{text:"تأیید پرداخت",callback_data:"pay:approve:"+order.id},{text:"رد پرداخت",callback_data:"pay:reject:"+order.id}]]}});
+  } catch(error) {
+    console.error("receipt delivery to admin failed",String(error));
+    return msg(env,chat,"ارسال رسید برای مدیر ناموفق بود. لطفاً دوباره تلاش کن؛ سفارش هنوز در انتظار پرداخت است.");
+  }
+  await env.DB.batch([
+    env.DB.prepare("INSERT INTO payment_submissions(order_id,telegram_file_id) VALUES(?,?)").bind(order.id,file),
+    env.DB.prepare("UPDATE orders SET status='payment_submitted',updated_at=datetime('now') WHERE id=? AND status IN ('awaiting_payment','rejected')").bind(order.id)
+  ]);
+  await clearSession(env,id);
   await sendSticker(env, chat, "receipt_received");
-  await msg(env, chat, `رسید سفارش #${order.id} دریافت شد و برای بررسی مدیر ارسال شد. ✅`);
-  return tg(env, "sendPhoto", { chat_id: env.ADMIN_TELEGRAM_ID, photo: file, caption: `رسید جدید سفارش #${order.id} از کاربر ${id}`, reply_markup: { inline_keyboard: [[{ text: "تأیید پرداخت", callback_data: `pay:approve:${order.id}` }, { text: "رد پرداخت", callback_data: `pay:reject:${order.id}` }]] } });
+  return msg(env, chat, "رسید سفارش #"+order.id+" دریافت و برای بررسی مدیر ارسال شد. ✅");
 }
 
 async function adminHome(chat, env) {
@@ -910,19 +1023,32 @@ async function handleCallback(q, env) {
     const pid = Number(d.split(":")[1]);
     const p = await env.DB.prepare("SELECT * FROM products WHERE id=? AND active=1").bind(pid).first();
     if (!p) return msg(env, chat, "این محصول دیگر در دسترس نیست.");
-    const u = await env.DB.prepare("SELECT id FROM users WHERE telegram_id=?").bind(uid).first();
-    if (!u) return msg(env, chat, "برای شروع، /start را بفرست.");
-    const r = await env.DB.prepare("INSERT INTO orders(user_id,total_toman) VALUES(?,?)").bind(u.id, p.price_toman).run();
-    const oid = r.meta.last_row_id;
-    await env.DB.prepare("INSERT INTO order_items(order_id,product_id,product_title_snapshot,quantity,unit_price_toman) VALUES(?,?,?,?,?)").bind(oid, p.id, p.title, 1, p.price_toman).run();
-      const payment=await env.DB.prepare("SELECT setting_value FROM bot_settings WHERE setting_key=?").bind("payment_details").first();
-      return msg(env, chat, `سفارش #${oid} ثبت شد.\n${p.title}${p.stars_amount ? "\nتعداد: " + money(p.stars_amount) + " Stars" : ""}\nمبلغ: ${money(p.price_toman)} تومان\n\n${payment?.setting_value || env.PAYMENT_DETAILS || "اطلاعات پرداخت هنوز توسط مدیر تنظیم نشده است."}\n\nپس از پرداخت، تصویر رسید را همین‌جا ارسال کن.`, { inline_keyboard: [[{ text: "📦 سفارش‌های من", callback_data: "orders:mine" }], [{ text: "✖️ لغو این سفارش", callback_data: `order:cancelask:${oid}` }], [{ text: "🏠 فروشگاه", callback_data: "shop:home" }]] });
+    await setSession(env, uid, "purchase_username", { product_id: pid, product_type: p.type });
+    const kind = p.type === "stars" ? "Telegram Stars" : "Telegram Gift";
+    return msg(env, chat, "برای خرید " + kind + "، ابتدا یوزرنیم تلگرام گیرنده را وارد کن. مثال: @username\n\n⚠️ یوزرنیم را با دقت کامل وارد و بررسی کن؛ پس از واریز وجه باید مشخص باشد سفارش برای کدام حساب است. اشتباه در یوزرنیم ممکن است باعث تحویل به حساب نادرست شود.", {inline_keyboard:[[ {text:"✖️ لغو سفارش",callback_data:"ui:cancel"} ]]});
+  }
+  if (d.startsWith("receipt:start:")) {
+    const oid=Number(d.split(":")[2]);
+    if(!Number.isSafeInteger(oid)||oid<1)return msg(env,chat,"شناسه سفارش معتبر نیست.");
+    const order=await env.DB.prepare("SELECT id,status FROM orders WHERE id=? AND user_id=(SELECT id FROM users WHERE telegram_id=?)").bind(oid,uid).first();
+    if(!order||!["awaiting_payment","rejected"].includes(order.status))return msg(env,chat,"این سفارش در وضعیت دریافت رسید نیست.");
+    await setSession(env,uid,"receipt_upload",{order_id:oid});
+    return msg(env,chat,"تصویر رسید مربوط به سفارش #"+oid+" را همین‌جا ارسال کن.\n⚠️ قبل از ارسال، شماره سفارش را بررسی کن تا رسید به سفارش اشتباه وصل نشود.",{inline_keyboard:[[{text:"✖️ لغو ارسال رسید",callback_data:"receipt:cancel"}]]});
+  }
+  if (d === "receipt:cancel") {
+    await clearSession(env,uid);
+    return msg(env,chat,"ارسال رسید لغو شد.",{inline_keyboard:[[ {text:"📦 سفارش‌های من",callback_data:"orders:mine"} ]]});
   }
   if (d === "orders:mine") {
     const r = await env.DB.prepare("SELECT id,status,total_toman FROM orders WHERE user_id=(SELECT id FROM users WHERE telegram_id=?) ORDER BY id DESC LIMIT 10").bind(uid).all();
-    const labels = { awaiting_payment: "در انتظار پرداخت", payment_submitted: "رسید ارسال شده", approved: "پرداخت تأیید شده", rejected: "پرداخت رد شده", fulfilled: "تحویل شده", cancelled: "لغو شده" };
-    const lines = (r.results || []).map(o => `#${o.id} — ${labels[o.status] || o.status} — ${money(o.total_toman)} تومان`);
-    return msg(env, chat, lines.join("\n") || "هنوز سفارشی نداری.", { inline_keyboard: [[{ text: "🏠 فروشگاه", callback_data: "shop:home" }]] });
+    const labels = { awaiting_payment: "در انتظار پرداخت", payment_submitted: "رسید ارسال شده", approved: "پرداخت تأیید شده", rejected: "رسید رد شده", fulfilled: "تحویل شده", cancelled: "لغو شده" };
+    const rows=[];
+    for(const o of (r.results||[])) {
+      rows.push([{text:"#"+o.id+" — "+(labels[o.status]||o.status)+" — "+money(o.total_toman)+" تومان",callback_data:"orders:mine"}]);
+      if(["awaiting_payment","rejected"].includes(o.status))rows.push([{text:"📤 ارسال رسید سفارش #"+o.id,callback_data:"receipt:start:"+o.id}]);
+    }
+    rows.push([{text:"🏠 فروشگاه",callback_data:"shop:home"}]);
+    return msg(env, chat, (r.results||[]).map(o=>"#"+o.id+" — "+(labels[o.status]||o.status)+" — "+money(o.total_toman)+" تومان").join("\n") || "هنوز سفارشی نداری.", {inline_keyboard:rows});
   }
   if (d.startsWith("pay:")) {
     if (!isAdmin(uid, env)) return msg(env, chat, "دسترسی غیرمجاز.");
