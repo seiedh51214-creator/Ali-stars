@@ -1107,7 +1107,7 @@ async function handleCallback(q, env) {
     const r = await env.DB.prepare("SELECT o.id,o.status,o.total_toman,o.gift_username,o.support_phone,o.archived_at,u.telegram_id,u.username,(SELECT status FROM payment_submissions ps WHERE ps.order_id=o.id ORDER BY ps.id DESC LIMIT 1) AS receipt_status,EXISTS(SELECT 1 FROM payment_submissions ps WHERE ps.order_id=o.id) AS has_receipt FROM orders o JOIN users u ON u.id=o.user_id WHERE "+(archived?"o.archived_at IS NOT NULL":"o.archived_at IS NULL")+" ORDER BY o.id DESC LIMIT 20").all();
     const rows=[];
     for(const o of (r.results||[])){
-      rows.push([{text:"#"+o.id+" — "+({awaiting_payment:"در انتظار پرداخت",payment_submitted:"رسید در انتظار بررسی",approved:"پرداخت تأیید شده",rejected:"رسید رد شده",fulfilled:"تحویل شده",cancelled:"لغو شده"}[o.status]||o.status)+" — "+money(o.total_toman)+" تومان",callback_data:"admin:orders"}]);
+      rows.push([{text:"#"+o.id+" — "+({awaiting_payment:"در انتظار پرداخت",payment_submitted:"رسید در انتظار بررسی",approved:"پرداخت تأیید شده",rejected:"رسید رد شده",fulfilled:"تحویل شده",cancelled:"لغو شده"}[o.status]||o.status)+" — "+money(o.total_toman)+" تومان",callback_data:archived?"admin:orders:archived":"admin:orders"}]);
       if(o.status==="payment_submitted"&&o.receipt_status==="pending")rows.push([{text:"✅ تأیید رسید سفارش #"+o.id,callback_data:"pay:approve:"+o.id},{text:"❌ رد رسید سفارش #"+o.id,callback_data:"pay:reject:"+o.id}]);
       if(o.gift_username||o.support_phone)rows.push([{text:"جزئیات #"+o.id+": "+(o.gift_username||"بدون گیرنده")+" | تماس "+(o.support_phone||"—"),callback_data:archived?"admin:orders:archived":"admin:orders"}]);
       if(archived)rows.push([{text:"↩️ بازگردانی سفارش #"+o.id,callback_data:"admin:order:restore:"+o.id}]);
