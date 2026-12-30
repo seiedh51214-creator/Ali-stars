@@ -414,7 +414,7 @@ async function handleApi(request, env, url) {
     if (path === "/api/admin/orders" && request.method === "GET") {
       await ensureCommerceColumns(env);
       const view=url.searchParams.get("view")==="archived"?"archived":"active";
-      const r=await env.DB.prepare("SELECT o.id,o.status,o.total_toman,o.subtotal_toman,o.discount_toman,o.created_at,o.archived_at,o.gift_username,o.gift_telegram_id,o.support_phone,u.telegram_id,u.username,u.first_name,(SELECT json_group_array(json_object('title',i.product_title_snapshot,'quantity',i.unit_price_toman,'quantity',i.quantity)) FROM order_items i WHERE i.order_id=o.id) AS items_json,EXISTS(SELECT 1 FROM payment_submissions ps WHERE ps.order_id=o.id) AS has_receipt FROM orders o JOIN users u ON u.id=o.user_id WHERE ((?='archived' AND o.archived_at IS NOT NULL) OR (?='active' AND o.archived_at IS NULL)) ORDER BY o.id DESC LIMIT 200").bind(view,view).all();
+      const r=await env.DB.prepare("SELECT o.id,o.status,o.total_toman,o.subtotal_toman,o.discount_toman,o.created_at,o.archived_at,o.gift_username,o.gift_telegram_id,o.support_phone,u.telegram_id,u.username,u.first_name,(SELECT json_group_array(json_object('title',i.product_title_snapshot,'quantity',i.quantity,'unit_price_toman',i.unit_price_toman)) FROM order_items i WHERE i.order_id=o.id) AS items_json,EXISTS(SELECT 1 FROM payment_submissions ps WHERE ps.order_id=o.id) AS has_receipt FROM orders o JOIN users u ON u.id=o.user_id WHERE ((?='archived' AND o.archived_at IS NOT NULL) OR (?='active' AND o.archived_at IS NULL)) ORDER BY o.id DESC LIMIT 200").bind(view,view).all();
       return apiJson(request,{ok:true,view,orders:(r.results||[]).map(o=>({...o,items:JSON.parse(o.items_json||"[]")}))});
     }
     if (path === "/api/admin/order-archive" && request.method === "POST") {
@@ -1080,21 +1080,48 @@ async function handleCallback(q, env) {
     await env.DB.prepare("UPDATE products SET active=?,updated_at=datetime('now') WHERE id=?").bind(p.active?0:1,pid).run();
     return msg(env,chat,p.active?"محصول از فروشگاه مخفی شد.":"محصول دوباره در فروشگاه نمایش داده می‌شود.",{inline_keyboard:[[ {text:"⚙️ مدیریت محصول",callback_data:`admin:product:${pid}`} ],[{text:"📋 فهرست محصولات",callback_data:"admin:products"}]]});
   }
-  if (d === "admin:users" || d === "admin:orders") {
+  if (d.startsWith("admin:order:archive:") || d.startsWith("admin:order:restore:")) {
+    if(!isAdmin(uid,env))return msg(env,chat,"دسترسی غیرمجاز.");
+    await ensureCommerceColumns(env);
+    const action=d.startsWith("admin:order:archive:")?"archive":"restore";
+    const oid=Number(d.split(":")[3]);
+    const order=await env.DB.prepare("SELECT id,status,archived_at FROM orders WHERE id=?").bind(oid).first();
+    if(!order)return msg(env,chat,"سفارش پیدا نشد.");
+    if(action==="archive"&&!["fulfilled","cancelled"].includes(order.status))return msg(env,chat,"فقط سفارش تحویل‌شده یا لغوشده قابل بایگانی است.");
+    if(action==="archive"&&order.archived_at)return msg(env,chat,"این سفارش قبلاً بایگانی شده است.");
+    if(action==="restore"&&!order.archived_at)return msg(env,chat,"این سفارش در بایگانی نیست.");
+    await env.DB.batch([
+      env.DB.prepare("UPDATE orders SET archived_at=? WHERE id=?").bind(action==="archive"?new Date().toISOString():null,oid),
+      env.DB.prepare("INSERT INTO admin_audit(action,target_type,target_id,details) VALUES(?,?,?,?)").bind(action==="archive"?"order_archived":"order_restored","order",String(oid),"via telegram bot")
+    ]);
+    return msg(env,chat,action==="archive"?"سفارش #"+oid+" به بایگانی منتقل شد؛ سوابق پرداخت و گزارش‌ها حفظ شدند.":"سفارش #"+oid+" از بایگانی خارج شد.",{inline_keyboard:[[ {text:"📦 سفارش‌های فعال",callback_data:"admin:orders"} ],[{text:"🗄 سفارش‌های بایگانی‌شده",callback_data:"admin:orders:archived"} ]]});
+  }
+  if (d === "admin:users" || d === "admin:orders" || d === "admin:orders:archived") {
     if (!isAdmin(uid, env)) return msg(env, chat, "دسترسی غیرمجاز.");
     if (d === "admin:users") {
       const r = await env.DB.prepare("SELECT COUNT(*) AS n FROM users").first();
       return msg(env, chat, `کاربران ثبت‌شده: ${money(r.n)}`);
     }
-    const r = await env.DB.prepare("SELECT o.id,o.status,o.total_toman,o.gift_username,o.support_phone,u.telegram_id,u.username,(SELECT status FROM payment_submissions ps WHERE ps.order_id=o.id ORDER BY ps.id DESC LIMIT 1) AS receipt_status,EXISTS(SELECT 1 FROM payment_submissions ps WHERE ps.order_id=o.id) AS has_receipt FROM orders o JOIN users u ON u.id=o.user_id ORDER BY o.id DESC LIMIT 25").all();
+    await ensureCommerceColumns(env);
+    const archived=d==="admin:orders:archived";
+    const r = await env.DB.prepare("SELECT o.id,o.status,o.total_toman,o.gift_username,o.support_phone,o.archived_at,u.telegram_id,u.username,(SELECT status FROM payment_submissions ps WHERE ps.order_id=o.id ORDER BY ps.id DESC LIMIT 1) AS receipt_status,EXISTS(SELECT 1 FROM payment_submissions ps WHERE ps.order_id=o.id) AS has_receipt FROM orders o JOIN users u ON u.id=o.user_id WHERE "+(archived?"o.archived_at IS NOT NULL":"o.archived_at IS NULL")+" ORDER BY o.id DESC LIMIT 20").all();
     const rows=[];
     for(const o of (r.results||[])){
       rows.push([{text:"#"+o.id+" — "+({awaiting_payment:"در انتظار پرداخت",payment_submitted:"رسید در انتظار بررسی",approved:"پرداخت تأیید شده",rejected:"رسید رد شده",fulfilled:"تحویل شده",cancelled:"لغو شده"}[o.status]||o.status)+" — "+money(o.total_toman)+" تومان",callback_data:"admin:orders"}]);
       if(o.status==="payment_submitted"&&o.receipt_status==="pending")rows.push([{text:"✅ تأیید رسید سفارش #"+o.id,callback_data:"pay:approve:"+o.id},{text:"❌ رد رسید سفارش #"+o.id,callback_data:"pay:reject:"+o.id}]);
-      if(o.gift_username||o.support_phone)rows.push([{text:"جزئیات #"+o.id+": "+(o.gift_username||"بدون گیرنده")+" | تماس "+(o.support_phone||"—"),callback_data:"admin:orders"}]);
+      if(o.gift_username||o.support_phone)rows.push([{text:"جزئیات #"+o.id+": "+(o.gift_username||"بدون گیرنده")+" | تماس "+(o.support_phone||"—"),callback_data:archived?"admin:orders:archived":"admin:orders"}]);
+      if(archived)rows.push([{text:"↩️ بازگردانی سفارش #"+o.id,callback_data:"admin:order:restore:"+o.id}]);
+      else if(["fulfilled","cancelled"].includes(o.status))rows.push([{text:"🗄 بایگانی سفارش #"+o.id,callback_data:"admin:order:archive:"+o.id}]);
     }
-    rows.push([{text:"↻ به‌روزرسانی سفارش‌ها",callback_data:"admin:orders"}],[{text:"↩️ بازگشت به مدیریت",callback_data:"admin:home"}]);
-    return msg(env, chat, (r.results||[]).length?"فهرست سفارش‌ها و رسیدها:\nبرای هر رسید در انتظار بررسی، دکمه تأیید یا رد را انتخاب کن.": "سفارشی وجود ندارد.",{inline_keyboard:rows});
+    rows.push([{text:archived?"↻ به‌روزرسانی بایگانی":"↻ به‌روزرسانی سفارش‌ها",callback_data:archived?"admin:orders:archived":"admin:orders"}],[{text:archived?"📦 سفارش‌های فعال":"🗄 سفارش‌های بایگانی‌شده",callback_data:archived?"admin:orders":"admin:orders:archived"}],[{text:"↩️ بازگشت به مدیریت",callback_data:"admin:home"}]);
+    return msg(env, chat, (r.results||[]).length?(archived?"فهرست سفارش‌های بایگانی‌شده:":"فهرست سفارش‌ها و رسیدها:"):"سفارشی در این بخش وجود ندارد.",{inline_keyboard:rows});
+  }
+  if (d.startsWith("order:hide:")) {
+    await ensureCommerceColumns(env);
+    const oid=Number(d.split(":")[2]);
+    const result=await env.DB.prepare("UPDATE orders SET customer_hidden_at=datetime('now') WHERE id=? AND user_id=(SELECT id FROM users WHERE telegram_id=?) AND status IN ('fulfilled','cancelled') AND customer_hidden_at IS NULL").bind(oid,uid).run();
+    if(!result.meta.changes)return msg(env,chat,"فقط سفارش تحویل‌شده یا لغوشدهٔ خودت را می‌توانی از فهرست پنهان کنی.");
+    return msg(env,chat,"سفارش #"+oid+" از فهرست سفارش‌های تو پنهان شد؛ سوابق فروشگاه حذف نشده است.",{inline_keyboard:[[ {text:"📦 سفارش‌های من",callback_data:"orders:mine"} ]]});
   }
   if (d.startsWith("order:cancelask:")) {
     const oid=Number(d.split(":")[2]);
@@ -1159,12 +1186,14 @@ async function handleCallback(q, env) {
     return msg(env,chat,"ارسال رسید لغو شد.",{inline_keyboard:[[ {text:"📦 سفارش‌های من",callback_data:"orders:mine"} ]]});
   }
   if (d === "orders:mine") {
-    const r = await env.DB.prepare("SELECT id,status,total_toman FROM orders WHERE user_id=(SELECT id FROM users WHERE telegram_id=?) ORDER BY id DESC LIMIT 10").bind(uid).all();
+    await ensureCommerceColumns(env);
+    const r = await env.DB.prepare("SELECT id,status,total_toman FROM orders WHERE user_id=(SELECT id FROM users WHERE telegram_id=?) AND customer_hidden_at IS NULL ORDER BY id DESC LIMIT 10").bind(uid).all();
     const labels = { awaiting_payment: "در انتظار پرداخت", payment_submitted: "رسید ارسال شده", approved: "پرداخت تأیید شده", rejected: "رسید رد شده", fulfilled: "تحویل شده", cancelled: "لغو شده" };
     const rows=[];
     for(const o of (r.results||[])) {
       rows.push([{text:"#"+o.id+" — "+(labels[o.status]||o.status)+" — "+money(o.total_toman)+" تومان",callback_data:"orders:mine"}]);
       if(["awaiting_payment","rejected"].includes(o.status))rows.push([{text:"📤 ارسال رسید سفارش #"+o.id,callback_data:"receipt:start:"+o.id}]);
+      if(["fulfilled","cancelled"].includes(o.status))rows.push([{text:"🗑 حذف از فهرست من #"+o.id,callback_data:"order:hide:"+o.id}]);
     }
     rows.push([{text:"🏠 فروشگاه",callback_data:"shop:home"}]);
     return msg(env, chat, (r.results||[]).map(o=>"#"+o.id+" — "+(labels[o.status]||o.status)+" — "+money(o.total_toman)+" تومان").join("\n") || "هنوز سفارشی نداری.", {inline_keyboard:rows});
