@@ -328,9 +328,10 @@ async function handleApi(request, env, url) {
     const auth=await miniAppUser(request,env);if(auth.error)return apiJson(request,{ok:false,error:auth.error},auth.status);
     const user=await env.DB.prepare("SELECT id FROM users WHERE telegram_id=?").bind(String(auth.user.id)).first();
     const now=Math.floor(Date.now()/1000);
-    await env.DB.prepare("UPDATE support_threads SET status='expired' WHERE user_id=? AND expires_at<=? AND status='open'").bind(user.id,now).run();
+    await env.DB.prepare("DELETE FROM support_messages WHERE thread_id IN (SELECT id FROM support_threads WHERE expires_at<=?)").bind(now).run();
+    await env.DB.prepare("DELETE FROM support_threads WHERE expires_at<=?").bind(now).run();
     if(request.method==="GET"){
-      const thread=await env.DB.prepare("SELECT id,expires_at,status FROM support_threads WHERE user_id=? ORDER BY id DESC LIMIT 1").bind(user.id).first();
+      const thread=await env.DB.prepare("SELECT id,expires_at,status FROM support_threads WHERE user_id=? AND status='open' AND expires_at>? ORDER BY id DESC LIMIT 1").bind(user.id,now).first();
       const rows=thread?await env.DB.prepare("SELECT id,sender_role,message_text,created_at FROM support_messages WHERE thread_id=? ORDER BY id").bind(thread.id).all():{results:[]};
       return apiJson(request,{ok:true,thread:thread||null,messages:rows.results||[]});
     }
@@ -350,6 +351,9 @@ async function handleApi(request, env, url) {
     if (auth.error) return apiJson(request, { ok:false, error:auth.error, needJoin:!!auth.needJoin }, auth.status);
     if (!isAdmin(auth.user.id, env)) return apiJson(request, { ok:false, error:"دسترسی مدیریت لازم است." }, 403);
     if (path === "/api/admin/support" && request.method === "GET") {
+      const now=Math.floor(Date.now()/1000);
+      await env.DB.prepare("DELETE FROM support_messages WHERE thread_id IN (SELECT id FROM support_threads WHERE expires_at<=?)").bind(now).run();
+      await env.DB.prepare("DELETE FROM support_threads WHERE expires_at<=?").bind(now).run();
       const rows=await env.DB.prepare("SELECT t.id,t.status,t.expires_at,t.updated_at,u.telegram_id,u.username,u.first_name,(SELECT message_text FROM support_messages m WHERE m.thread_id=t.id ORDER BY m.id DESC LIMIT 1) AS last_message,(SELECT COUNT(*) FROM support_messages m WHERE m.thread_id=t.id) AS message_count FROM support_threads t JOIN users u ON u.id=t.user_id WHERE t.expires_at>? ORDER BY t.updated_at DESC LIMIT 100").bind(Math.floor(Date.now()/1000)).all();
       return apiJson(request,{ok:true,threads:rows.results||[]});
     }
@@ -406,8 +410,8 @@ async function handleApi(request, env, url) {
       return apiJson(request,{ok:true,stats:{products:products?.n||0,users:users?.n||0,orders:orders?.n||0,pending:pending?.n||0,revenue:revenue?.n||0}});
     }
     if (path === "/api/admin/orders" && request.method === "GET") {
-      const r=await env.DB.prepare("SELECT o.id,o.status,o.total_toman,o.created_at,o.gift_username,o.gift_telegram_id,o.support_phone,u.telegram_id,u.username,u.first_name,EXISTS(SELECT 1 FROM payment_submissions ps WHERE ps.order_id=o.id) AS has_receipt FROM orders o JOIN users u ON u.id=o.user_id ORDER BY o.id DESC LIMIT 100").all();
-      return apiJson(request,{ok:true,orders:r.results||[]});
+      const r=await env.DB.prepare("SELECT o.id,o.status,o.total_toman,o.subtotal_toman,o.discount_toman,o.created_at,o.gift_username,o.gift_telegram_id,o.support_phone,u.telegram_id,u.username,u.first_name,(SELECT json_group_array(json_object('title',i.product_title_snapshot,'quantity',i.quantity,'unit_price_toman',i.unit_price_toman)) FROM order_items i WHERE i.order_id=o.id) AS items_json,EXISTS(SELECT 1 FROM payment_submissions ps WHERE ps.order_id=o.id) AS has_receipt FROM orders o JOIN users u ON u.id=o.user_id ORDER BY o.id DESC LIMIT 100").all();
+      return apiJson(request,{ok:true,orders:(r.results||[]).map(o=>({...o,items:JSON.parse(o.items_json||"[]")}))});
     }
     if (path === "/api/admin/users" && request.method === "GET") {
       const r=await env.DB.prepare("SELECT id,telegram_id,username,first_name,is_blocked FROM users ORDER BY id DESC LIMIT 200").all();
