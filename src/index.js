@@ -814,6 +814,7 @@ async function receiveReceipt(m, env, id, chat, order) {
     console.error("receipt delivery to admin failed",String(error));
     return msg(env,chat,"ارسال رسید برای مدیر ناموفق بود. لطفاً دوباره تلاش کن؛ سفارش هنوز در انتظار پرداخت است.");
   }
+  await ensureWebAuthTables(env);
   const owner=await env.DB.prepare("SELECT user_id FROM orders WHERE id=?").bind(order.id).first();
   await env.DB.batch([
     env.DB.prepare("INSERT INTO payment_submissions(order_id,telegram_file_id) VALUES(?,?)").bind(order.id,file),
@@ -1137,9 +1138,11 @@ async function handleCallback(q, env) {
     const o = await env.DB.prepare("SELECT user_id,status FROM orders WHERE id=?").bind(oid).first();
     if (!o || o.status !== "payment_submitted") return msg(env, chat, "رسید این سفارش در انتظار بررسی نیست.");
     const next = action === "approve" ? "approved" : "rejected";
+    await ensureWebAuthTables(env);
     await env.DB.batch([
       env.DB.prepare("UPDATE orders SET status=?,updated_at=datetime('now') WHERE id=? AND status='payment_submitted'").bind(next,oid),
       env.DB.prepare("UPDATE payment_submissions SET status=?,reviewed_at=datetime('now') WHERE order_id=? AND status='pending'").bind(next,oid),
+      env.DB.prepare("INSERT INTO notifications(user_id,title,body,kind,order_id) VALUES(?,?,?,?,?)").bind(o.user_id,action==="approve"?"تأیید رسید":"رسید نیازمند اصلاح",action==="approve"?"رسید سفارش #"+oid+" توسط مدیر تأیید شد. وضعیت سفارش در بخش سفارش‌های من قابل مشاهده است.":"رسید سفارش #"+oid+" تأیید نشد؛ برای پیگیری دوباره با پشتیبانی تماس بگیر.",action==="approve"?"receipt_approved":"receipt_rejected",oid),
       env.DB.prepare("INSERT INTO admin_audit(action,target_type,target_id,details) VALUES(?,?,?,?)").bind("bot_payment_review","order",String(oid),next)
     ]);
     const u = await env.DB.prepare("SELECT telegram_id FROM users WHERE id=?").bind(o.user_id).first();
