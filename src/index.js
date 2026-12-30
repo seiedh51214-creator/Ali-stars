@@ -1055,8 +1055,15 @@ async function handleCallback(q, env) {
       const r = await env.DB.prepare("SELECT COUNT(*) AS n FROM users").first();
       return msg(env, chat, `کاربران ثبت‌شده: ${money(r.n)}`);
     }
-    const r = await env.DB.prepare("SELECT id,status,total_toman FROM orders ORDER BY id DESC LIMIT 25").all();
-    return msg(env, chat, (r.results || []).map(o => `#${o.id} — ${o.status} — ${money(o.total_toman)} تومان`).join("\n") || "سفارشی وجود ندارد.");
+    const r = await env.DB.prepare("SELECT o.id,o.status,o.total_toman,o.gift_username,o.support_phone,u.telegram_id,u.username,(SELECT status FROM payment_submissions ps WHERE ps.order_id=o.id ORDER BY ps.id DESC LIMIT 1) AS receipt_status,EXISTS(SELECT 1 FROM payment_submissions ps WHERE ps.order_id=o.id) AS has_receipt FROM orders o JOIN users u ON u.id=o.user_id ORDER BY o.id DESC LIMIT 25").all();
+    const rows=[];
+    for(const o of (r.results||[])){
+      rows.push([{text:"#"+o.id+" — "+({awaiting_payment:"در انتظار پرداخت",payment_submitted:"رسید در انتظار بررسی",approved:"پرداخت تأیید شده",rejected:"رسید رد شده",fulfilled:"تحویل شده",cancelled:"لغو شده"}[o.status]||o.status)+" — "+money(o.total_toman)+" تومان",callback_data:"admin:orders"}]);
+      if(o.status==="payment_submitted"&&o.receipt_status==="pending")rows.push([{text:"✅ تأیید رسید سفارش #"+o.id,callback_data:"pay:approve:"+o.id},{text:"❌ رد رسید سفارش #"+o.id,callback_data:"pay:reject:"+o.id}]);
+      if(o.gift_username||o.support_phone)rows.push([{text:"جزئیات #"+o.id+": "+(o.gift_username||"بدون گیرنده")+" | تماس "+(o.support_phone||"—"),callback_data:"admin:orders"}]);
+    }
+    rows.push([{text:"↻ به‌روزرسانی سفارش‌ها",callback_data:"admin:orders"}],[{text:"↩️ بازگشت به مدیریت",callback_data:"admin:home"}]);
+    return msg(env, chat, (r.results||[]).length?"فهرست سفارش‌ها و رسیدها:\nبرای هر رسید در انتظار بررسی، دکمه تأیید یا رد را انتخاب کن.": "سفارشی وجود ندارد.",{inline_keyboard:rows});
   }
   if (d.startsWith("order:cancelask:")) {
     const oid=Number(d.split(":")[2]);
@@ -1136,18 +1143,21 @@ async function handleCallback(q, env) {
     const [, action, num] = d.split(":"), oid = Number(num);
     if (!["approve", "reject"].includes(action)) return;
     const o = await env.DB.prepare("SELECT user_id,status FROM orders WHERE id=?").bind(oid).first();
-    if (!o || o.status !== "payment_submitted") return msg(env, chat, "رسید این سفارش در انتظار بررسی نیست.");
+    if (!o || o.status !== "payment_submitted") return msg(env, chat, "رسید این سفارش در انتظار بررسی نیست یا قبلاً وضعیتش تغییر کرده است.");
+    const receipt=await env.DB.prepare("SELECT id,status FROM payment_submissions WHERE order_id=? ORDER BY id DESC LIMIT 1").bind(oid).first();
+    if(!receipt||receipt.status!=="pending")return msg(env,chat,"رسید در انتظار بررسی برای این سفارش پیدا نشد.");
     const next = action === "approve" ? "approved" : "rejected";
     await ensureWebAuthTables(env);
     await env.DB.batch([
       env.DB.prepare("UPDATE orders SET status=?,updated_at=datetime('now') WHERE id=? AND status='payment_submitted'").bind(next,oid),
-      env.DB.prepare("UPDATE payment_submissions SET status=?,reviewed_at=datetime('now') WHERE order_id=? AND status='pending'").bind(next,oid),
+      env.DB.prepare("UPDATE payment_submissions SET status=?,reviewed_at=datetime('now') WHERE id=? AND status='pending'").bind(next,receipt.id),
       env.DB.prepare("INSERT INTO notifications(user_id,title,body,kind,order_id) VALUES(?,?,?,?,?)").bind(o.user_id,action==="approve"?"تأیید رسید":"رسید نیازمند اصلاح",action==="approve"?"رسید سفارش #"+oid+" توسط مدیر تأیید شد. وضعیت سفارش در بخش سفارش‌های من قابل مشاهده است.":"رسید سفارش #"+oid+" تأیید نشد؛ برای پیگیری دوباره با پشتیبانی تماس بگیر.",action==="approve"?"receipt_approved":"receipt_rejected",oid),
       env.DB.prepare("INSERT INTO admin_audit(action,target_type,target_id,details) VALUES(?,?,?,?)").bind("bot_payment_review","order",String(oid),next)
     ]);
     const u = await env.DB.prepare("SELECT telegram_id FROM users WHERE id=?").bind(o.user_id).first();
     await sendSticker(env, u.telegram_id, action === "approve" ? "payment_approved" : "payment_rejected");
     await msg(env, u.telegram_id, action === "approve" ? `پرداخت سفارش #${oid} تأیید شد؛ منتظر تحویل مدیر باش. ✅` : `رسید سفارش #${oid} تأیید نشد؛ با پشتیبانی تماس بگیر.`);
-    return msg(env, chat, action === "approve" ? "پرداخت تأیید شد." : "پرداخت رد شد.");
+    await msg(env, chat, action === "approve" ? "رسید تأیید شد و وضعیت سفارش در سایت نیز به‌روزرسانی شد. ✅" : "رسید رد شد و وضعیت سفارش در سایت نیز به‌روزرسانی شد.");
+    return adminOrdersAgain(chat,env);
   }
 }
