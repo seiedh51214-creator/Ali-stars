@@ -810,9 +810,11 @@ async function receiveReceipt(m, env, id, chat, order) {
     console.error("receipt delivery to admin failed",String(error));
     return msg(env,chat,"ارسال رسید برای مدیر ناموفق بود. لطفاً دوباره تلاش کن؛ سفارش هنوز در انتظار پرداخت است.");
   }
+  const owner=await env.DB.prepare("SELECT user_id FROM orders WHERE id=?").bind(order.id).first();
   await env.DB.batch([
     env.DB.prepare("INSERT INTO payment_submissions(order_id,telegram_file_id) VALUES(?,?)").bind(order.id,file),
     env.DB.prepare("UPDATE orders SET status='payment_submitted',updated_at=datetime('now') WHERE id=? AND status IN ('awaiting_payment','rejected')").bind(order.id),
+    env.DB.prepare("INSERT INTO notifications(user_id,title,body,kind,order_id) VALUES(?,?,?,?,?)").bind(owner.user_id,"رسید ثبت شد","رسید سفارش #"+order.id+" دریافت شد. لطفاً زمان بررسی مدیر را در نظر بگیر؛ پس از تأیید، اعلان «تأیید رسید» را در حساب کاربری می‌بینی.","receipt_submitted",order.id),
     env.DB.prepare("INSERT INTO admin_audit(action,target_type,target_id,details) VALUES(?,?,?,?)").bind("telegram_receipt_submitted","order",String(order.id),"telegram")
   ]);
   await clearSession(env,id);
