@@ -64,7 +64,7 @@ async function sendRichMessage(env, chat, text, markup) {
   const key = emojiKeyForMessage(text);
   const rich = await richText(env, text, key);
   const decorated = await decorateMarkup(env, markup);
-  const payload = { chat_id: chat, text: rich.text, ...(rich.entities ? { entities: rich.entities } : {}), ...(decorated && Object.keys(decorated).length ? { reply_markup: decorated } : {}) };
+  const payload = { chat_id: chat, text: rich.text, ...(rich.entities ? { entities: rich.entities } : {}), ...(decorated && (decorated.inline_keyboard?.length || decorated.keyboard?.length || decorated.remove_keyboard || decorated.force_reply) ? { reply_markup: decorated } : {}) };
   try { return await tg(env, "sendMessage", payload); }
   catch (error) {
     if (!rich.entities && !decorated.inline_keyboard?.some(row => row.some(b => b.icon_custom_emoji_id))) throw error;
