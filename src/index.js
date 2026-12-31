@@ -64,7 +64,7 @@ async function sendRichMessage(env, chat, text, markup) {
   const key = emojiKeyForMessage(text);
   const rich = await richText(env, text, key);
   const decorated = await decorateMarkup(env, markup);
-  const payload = { chat_id: chat, text: rich.text, ...(rich.entities ? { entities: rich.entities } : {}), ...(decorated.inline_keyboard?.length ? { reply_markup: decorated } : {}) };
+  const payload = { chat_id: chat, text: rich.text, ...(rich.entities ? { entities: rich.entities } : {}), ...(decorated && Object.keys(decorated).length ? { reply_markup: decorated } : {}) };
   try { return await tg(env, "sendMessage", payload); }
   catch (error) {
     if (!rich.entities && !decorated.inline_keyboard?.some(row => row.some(b => b.icon_custom_emoji_id))) throw error;
@@ -77,6 +77,16 @@ const msg = async (env, chat, text, reply_markup) => {
   const markup = reply_markup ? structuredClone(reply_markup) : { inline_keyboard: [] };
   if (markup.inline_keyboard && !markup.inline_keyboard.some(row => row.some(b => b.callback_data === "ui:cancel"))) {
     markup.inline_keyboard.push([{ text: "✖️ لغو عملیات", callback_data: "ui:cancel" }]);
+  }
+  const buttons=(markup.inline_keyboard||[]).flat();
+  if(buttons.length && buttons.every(b=>b.callback_data && b.text && !b.url && !b.web_app && !b.request_contact)){
+    await env.DB.prepare("CREATE TABLE IF NOT EXISTS bot_reply_menus(telegram_id TEXT NOT NULL,button_text TEXT NOT NULL,callback_data TEXT NOT NULL,created_at TEXT NOT NULL DEFAULT(datetime('now')),PRIMARY KEY(telegram_id,button_text))").run();
+    await env.DB.prepare("DELETE FROM bot_reply_menus WHERE telegram_id=?").bind(String(chat)).run();
+    const rows=[];
+    for(let i=0;i<buttons.length;i+=2)rows.push(buttons.slice(i,i+2));
+    const statements=buttons.map(b=>env.DB.prepare("INSERT OR REPLACE INTO bot_reply_menus(telegram_id,button_text,callback_data) VALUES(?,?,?)").bind(String(chat),b.text,b.callback_data));
+    if(statements.length)await env.DB.batch(statements);
+    return sendRichMessage(env,chat,text,{keyboard:rows.map(row=>row.map(b=>({text:b.text}))),resize_keyboard:true,is_persistent:true});
   }
   return sendRichMessage(env, chat, text, markup);
 };
@@ -703,6 +713,11 @@ async function handleMessage(m, env) {
     return msg(env, chat, "مرحلهٔ جاری لغو شد. برای شروع دوباره /start را بفرست.");
   }
 
+  const replyAction=await env.DB.prepare("SELECT callback_data FROM bot_reply_menus WHERE telegram_id=? AND button_text=?").bind(String(id),t).first().catch(()=>null);
+  if(replyAction?.callback_data){
+    return handleCallback({id:"reply_"+String(m.message_id||Date.now()),from:m.from,message:m,data:replyAction.callback_data},env);
+  }
+
   if (!isAdmin(id, env)) {
     const purchase = await getSession(env, id);
     if (purchase?.state === "purchase_username" && m.text) {
@@ -908,7 +923,7 @@ function callbackStickerKey(data) {
 
 async function handleCallback(q, env) {
   const chat = String(q.message.chat.id), uid = String(q.from.id), d = q.data || "";
-  await tg(env, "answerCallbackQuery", { callback_query_id: q.id });
+  if(!String(q.id||"").startsWith("reply_")) await tg(env, "answerCallbackQuery", { callback_query_id: q.id });
   if (d === "channel:check") {
     if (isAdmin(uid, env) || await isChannelMember(env, uid)) {
       const loginSession=await getSession(env,uid);
