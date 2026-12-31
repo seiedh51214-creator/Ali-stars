@@ -216,6 +216,7 @@ async function ensureColumn(env, table, column, definition) {
 async function ensureCommerceColumns(env) {
   await ensureColumn(env,"users","phone_number","TEXT");
   await ensureColumn(env,"orders","support_phone","TEXT");
+  await ensureColumn(env,"orders","gift_telegram_id","TEXT");
   await ensureColumn(env,"orders","subtotal_toman","INTEGER NOT NULL DEFAULT 0");
   await ensureColumn(env,"orders","discount_toman","INTEGER NOT NULL DEFAULT 0");
   await ensureColumn(env,"orders","archived_at","TEXT");
@@ -641,8 +642,13 @@ async function completeBotPurchase(env, chat, telegramId, purchase, buyerPhone, 
   const subtotal = Number(product.price_toman);
   const loyalty = await loyaltyDiscount(env, buyer.id, subtotal);
   const total = subtotal - loyalty.discount;
-  const created = await env.DB.prepare("INSERT INTO orders(user_id,total_toman,gift_username,gift_message,support_phone,subtotal_toman,discount_toman) VALUES(?,?,?,?,?,?,?)")
-    .bind(buyer.id, total, "@" + recipientUsername, giftMessage, phone, subtotal, loyalty.discount).run();
+  const recipientTelegramId=String(purchase.recipient_telegram_id||"").trim();
+  if(product.type==="gift"&&!/^\d{5,15}$/.test(recipientTelegramId)){
+    await clearSession(env,telegramId);
+    return msg(env,chat,"شناسه عددی گیرنده معتبر نیست؛ سفارش ثبت نشد. دوباره از فروشگاه اقدام کن.");
+  }
+  const created = await env.DB.prepare("INSERT INTO orders(user_id,total_toman,gift_username,gift_telegram_id,gift_message,support_phone,subtotal_toman,discount_toman) VALUES(?,?,?,?,?,?,?,?)")
+    .bind(buyer.id, total, "@" + recipientUsername, product.type==="gift"?recipientTelegramId:null, giftMessage, phone, subtotal, loyalty.discount).run();
   const orderId = created.meta.last_row_id;
   await env.DB.prepare("INSERT INTO order_items(order_id,product_id,product_title_snapshot,quantity,unit_price_toman) VALUES(?,?,?,?,?)")
     .bind(orderId, product.id, product.title, 1, product.price_toman).run();
@@ -651,9 +657,9 @@ async function completeBotPurchase(env, chat, telegramId, purchase, buyerPhone, 
   const productType = product.type === "stars" ? "Telegram Stars" : "Telegram Gift";
   const discountLine = loyalty.discount ? "\nتخفیف وفاداری ۳٪: " + money(loyalty.discount) + " تومان" : "";
   const warning = "⚠️ قبل از واریز وجه، یوزرنیم گیرنده را دوباره بررسی کن. پس از پرداخت، امکان دارد اصلاح گیرنده ممکن نباشد و باید مشخص باشد سفارش برای کدام حساب است.\nبرای پرداخت، با اجازه و همراهی والد یا سرپرست اقدام کن.";
-  const adminText = "🛒 سفارش جدید #" + orderId + "\nنوع: " + productType + "\nمحصول: " + product.title + "\nیوزرنیم گیرنده: @" + recipientUsername + "\nشماره تماس خریدار: " + phone + "\nشناسه تلگرام خریدار: " + telegramId + "\nمبلغ نهایی: " + money(total) + " تومان\n" + warning;
+  const adminText = "🛒 سفارش جدید #" + orderId + "\nنوع: " + productType + "\nمحصول: " + product.title + "\nیوزرنیم گیرنده: @" + recipientUsername + (product.type==="gift"?"\nشناسه عددی گیرنده: "+recipientTelegramId:"") + "\nشماره تماس خریدار: " + phone + "\nشناسه تلگرام خریدار: " + telegramId + "\nمبلغ نهایی: " + money(total) + " تومان\n" + warning;
   try { await msg(env, env.ADMIN_TELEGRAM_ID, adminText); } catch (error) { console.error("admin bot order notification failed", String(error)); }
-  return msg(env, chat, "سفارش #" + orderId + " ثبت شد.\nنوع: " + productType + "\nمحصول: " + product.title + "\nیوزرنیم گیرنده: @" + recipientUsername + discountLine + "\nمبلغ نهایی: " + money(total) + " تومان\n\n" + warning + "\n\n" + (payment?.setting_value || env.PAYMENT_DETAILS || "اطلاعات پرداخت هنوز توسط مدیر تنظیم نشده است.") + "\n\nپس از پرداخت، از بخش «سفارش‌های من» سفارش دقیق را انتخاب و تصویر رسید همان سفارش را ارسال کن.", { inline_keyboard: [[{ text: "📦 سفارش‌های من", callback_data: "orders:mine" }], [{ text: "🏠 فروشگاه", callback_data: "shop:home" }]] });
+  return msg(env, chat, "سفارش #" + orderId + " ثبت شد.\nنوع: " + productType + "\nمحصول: " + product.title + "\nیوزرنیم گیرنده: @" + recipientUsername + (product.type==="gift"?"\nشناسه عددی گیرنده: "+recipientTelegramId:"") + "\nشماره تماس پیگیری: " + phone + discountLine + "\nمبلغ نهایی: " + money(total) + " تومان\n\n" + warning + "\n\n" + (payment?.setting_value || env.PAYMENT_DETAILS || "اطلاعات پرداخت توسط مدیر تنظیم نشده است.") + "\n\nپس از انجام پرداخت با همراهی سرپرست، از بخش «سفارش‌های من» سفارش دقیق را انتخاب و تصویر رسید همان سفارش را ارسال کن.", { inline_keyboard: [[{ text: "📦 سفارش‌های من", callback_data: "orders:mine" }], [{ text: "🏠 فروشگاه", callback_data: "shop:home" }]] });
 }
 
 async function handleMessage(m, env) {
@@ -701,6 +707,33 @@ async function handleMessage(m, env) {
       await env.DB.prepare("UPDATE web_login_challenges SET status='verified',telegram_id=?,session_hash=? WHERE token=?").bind(id,raw,challenge).run();
       await clearSession(env,id);
       return tg(env,"sendMessage",{chat_id:chat,text:"شماره تلفن و حساب تلگرامت تأیید شد. حالا به سایت برگرد؛ ورود به‌صورت خودکار تکمیل می‌شود. ✅",reply_markup:{remove_keyboard:true}});
+    }
+  }
+  // Keep purchase conversation state ahead of the generic menu/channel fallback.
+  if(!isAdmin(id,env)) {
+    const purchase=await getSession(env,id);
+    if(purchase?.state==="purchase_username"&&m.text) {
+      const username=m.text.trim().replace(/^@/,"");
+      if(!/^[A-Za-z0-9_]{5,32}$/.test(username))return msg(env,chat,"یوزرنیم معتبر نیست؛ نمونه: @username. لطفاً دقیق وارد کن.");
+      const data={...purchase.data,recipient_username:"@"+username};
+      if(data.product_type==="gift") {
+        await setSession(env,id,"purchase_gift_id",data);
+        return tg(env,"sendMessage",{chat_id:chat,text:"یوزرنیم گیرنده ثبت شد: @"+username+" ✅\n\nحالا شناسه عددی تلگرام گیرنده را بفرست. فقط عدد باشد؛ مثلاً 123456789. این شناسه برای تطبیق دقیق گیرندهٔ گیفت لازم است.\n\nبرای لغو سفارش /cancel را بفرست.",reply_markup:{remove_keyboard:true}});
+      }
+      await setSession(env,id,"purchase_phone",{...data});
+      return tg(env,"sendMessage",{chat_id:chat,text:"یوزرنیم گیرنده ثبت شد: @"+username+" ✅\n\nحالا شماره تماس خودت را با دکمه زیر به اشتراک بگذار تا در صورت بروز مشکل سفارش قابل پیگیری باشد. فقط شماره متعلق به همین حساب تلگرام پذیرفته می‌شود.",reply_markup:{keyboard:[[{text:"📱 ارسال شماره تماس من",request_contact:true}],[{text:"/cancel"}]],resize_keyboard:true,one_time_keyboard:true}});
+    }
+    if(purchase?.state==="purchase_gift_id"&&m.text) {
+      const recipientId=m.text.trim();
+      if(!/^\d{5,15}$/.test(recipientId))return msg(env,chat,"شناسه عددی معتبر نیست. فقط عدد شناسه تلگرام گیرنده را بفرست؛ نه یوزرنیم و نه شماره تلفن.");
+      const data={...purchase.data,recipient_telegram_id:recipientId};
+      await setSession(env,id,"purchase_phone",data);
+      return tg(env,"sendMessage",{chat_id:chat,text:"شناسه عددی گیرنده ثبت شد: "+recipientId+" ✅\n\nحالا شماره تماس خودت را با دکمه زیر به اشتراک بگذار تا سفارش در صورت نیاز پیگیری شود. فقط شماره متعلق به همین حساب تلگرام پذیرفته می‌شود.",reply_markup:{keyboard:[[{text:"📱 ارسال شماره تماس من",request_contact:true}],[{text:"/cancel"}]],resize_keyboard:true,one_time_keyboard:true}});
+    }
+    if(purchase?.state==="purchase_gift_message"&&m.text) {
+      const giftMessage=m.text.trim()==="/skip"?null:m.text.trim();
+      if(giftMessage&&(giftMessage.startsWith("/")||giftMessage.length>200))return msg(env,chat,"متن همراه باید حداکثر ۲۰۰ نویسه باشد؛ برای بدون متن /skip را بفرست.");
+      return completeBotPurchase(env,chat,id,purchase.data,purchase.data.buyer_phone,giftMessage);
     }
   }
   if (!isAdmin(id, env) && !await isChannelMember(env, id)) return showJoinPrompt(env, chat);
